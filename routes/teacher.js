@@ -17,13 +17,12 @@ const multer = require('multer');
 const { createRateLimiter } = require('../lib/rate-limit');
 const config = require('../lib/config');
 const { getQuestionTime, normalizeQuestionTime } = require('../lib/question-time-limit');
+const { isTeacherToken } = require('../lib/teacher-access');
 
 const router = express.Router();
 
 function isTeacher(req) {
-    const token = req.session && req.session.token ? req.session.token : {};
-    const perms = typeof token.permissions === 'number' ? token.permissions : null;
-    return perms != null && perms >= 4;
+    return isTeacherToken(req.session && req.session.token);
 }
 
 function requireTeacher(req, res, next) {

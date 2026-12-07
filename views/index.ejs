@@ -2,11 +2,37 @@
 <html lang="en">
 <head>
     <%- include('partials/head', { title: 'QuizBank' }) %>
+    <link rel="stylesheet" href="/css/index.css">
 </head>
 <body>
     <%- include('partials/nav', { user: user }) %>
-    <main class="page">
-        <h1>Hello, <%- user %></h1>
-        <p><a href="/courses" class="btn">My Courses</a> <a href="/logout" class="btn btn-secondary">Logout</a></p>
+    <div class="welcome-img-cont">
+        <div class="welcome-text-cont">
+            <h1 class="welcome-title">Welcome to <span>Quiz</span>Bank</h1>
+        </div>
+        <img src="/images/students.jpg" alt="welcome" class="welcome-img">
+    </div>
+    <main class="page welcome">
+        <div class="welcome-cont main">
+            <h1>👋 Hello, <span><%- user %></span>...let's make learning intuitive</h1>
+            <p>Discover a new way to learn and engage with educational content.</p>
+            <a href="/logout" class="btn btn-secondary">Logout</a></p>
+        </div>
+        <div class="welcome-cont">
+            <h2><span>Explore</span> Our Courses</h2>
+            <p>Find the perfect course to suit your learning needs.</p>
+            <a href="/courses" class="btn">My Courses</a>
+        </div>
+        <div class="welcome-cont">
+            <img src="/images/study.jpg" alt="Study" class="welcome-img">
+        </div>
+        <div class="welcome-cont">
+            <img src="/images/cooperate.jpg" alt="Cooperate" class="welcome-img">
+        </div>
+        <div class="welcome-cont">
+            <h2><span>Enroll</span> in Classes</h2>
+            <p>Join our interactive classes and enhance your learning experience.</p>
+            <a href="/classes" class="btn">Classes</a>
+        </div>
     </main>
     <%- include('partials/footer') %>

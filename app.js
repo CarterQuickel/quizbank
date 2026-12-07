@@ -10,6 +10,7 @@ const SQLiteStore = require('connect-sqlite3')(session);
 const { db, get, run } = require('./lib/db');
 const { createRateLimiter } = require('./lib/rate-limit');
 const config = require('./lib/config');
+const { isTeacherToken } = require('./lib/teacher-access');
 
 // Database is opened in lib/db.js
 
@@ -82,9 +83,7 @@ function isAuthenticated(req, res, next) {
 
 // Expose a simple teacher flag to views based on Formbar permissions
 app.use((req, res, next) => {
-  const token = req.session && req.session.token ? req.session.token : {};
-  const perms = typeof token.permissions === 'number' ? token.permissions : null;
-  res.locals.isTeacher = perms != null && perms >= 4; // 4 = Teacher per Formbar docs
+  res.locals.isTeacher = isTeacherToken(req.session && req.session.token);
   next();
 });
 
