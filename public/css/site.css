@@ -55,6 +55,11 @@ body > .page {
     align-items: center;
     gap: 1rem;
     flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
 }
 .site-nav a {
     text-decoration: none;

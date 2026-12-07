@@ -2,13 +2,11 @@
     background-color: #f5f5f5;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     padding: 20px;
-    transition: box-shadow 0.3s ease, transform 0.3s ease;
+    transition: box-shadow 0.3s ease;
     border-radius: 8px;
 }
 .welcome-cont:hover {
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
-    transform: translateY(-5px);
-    border-bottom: 4px solid var(--color-spartan-green);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2), inset 0 -4px 0 var(--color-spartan-green);
 }
 .welcome-cont.main {
     grid-column: 1 / -1;

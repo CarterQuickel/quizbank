@@ -1,4 +1,5 @@
 <nav class="site-nav" aria-label="Main">
+    <a href="/">QuizBank</a>
     <a href="/classes">Classes</a>
     <% if (typeof classItem !== 'undefined' && classItem) { %>
         >&nbsp;<a href="/classes/<%= classItem.id %>"><%= classItem.name %></a>
@@ -15,4 +16,5 @@
         >&nbsp;<a href="/courses/<%= course.id %>/questions">Questions</a>
     <% } %>
     <span class="nav-user"><%= user %> | <a href="/logout">Logout</a></span>
+    <a href="https://forms.gle/rWL8EsEcLxp9uUTP7" target="_blank">Report Issue</a>
 </nav>
