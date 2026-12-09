@@ -7,7 +7,7 @@ const jwt = require('jsonwebtoken');
 const session = require('express-session');
 const { io } = require('socket.io-client');
 const SQLiteStore = require('connect-sqlite3')(session);
-const { db, get, run } = require('./lib/db');
+const { db, get, all, run } = require('./lib/db');
 const { createRateLimiter } = require('./lib/rate-limit');
 const config = require('./lib/config');
 const { isTeacherToken } = require('./lib/teacher-access');
@@ -85,6 +85,77 @@ function isAuthenticated(req, res, next) {
 app.use((req, res, next) => {
   res.locals.isTeacher = isTeacherToken(req.session && req.session.token);
   next();
+});
+
+app.use(async (req, res, next) => {
+    res.locals.navCourses = [];
+    res.locals.navClasses = [];
+    if (!req.session || !req.session.userId || req.method !== 'GET' || !req.accepts('html')) {
+        return next();
+    }
+
+    try {
+        res.locals.navClasses = await all(
+            `SELECT c.id, c.name, c.sort_order, cm.role
+             FROM classes c
+             JOIN class_members cm ON cm.class_id = c.id
+             WHERE cm.user_id = ?
+             ORDER BY c.sort_order, c.name COLLATE NOCASE, c.id`,
+            [req.session.userId]
+        );
+
+        if (res.locals.navClasses.length) {
+            const classIds = res.locals.navClasses.map((classItem) => classItem.id);
+            const placeholders = classIds.map(() => '?').join(',');
+            const [classCourses, classQuizzes] = await Promise.all([
+                all(
+                    `SELECT cc.class_id, c.id, c.name
+                     FROM class_courses cc
+                     JOIN courses c ON c.id = cc.course_id
+                     WHERE cc.class_id IN (${placeholders})
+                     ORDER BY cc.class_id, c.sort_order, c.name COLLATE NOCASE, c.id`,
+                    classIds
+                ),
+                all(
+                    `SELECT cq.class_id, cq.quiz_id, cq.title_override, q.name, q.course_id
+                     FROM class_quizzes cq
+                     JOIN quizzes q ON q.id = cq.quiz_id
+                     WHERE cq.class_id IN (${placeholders})
+                     ORDER BY cq.class_id, cq.assigned_at DESC, q.name COLLATE NOCASE, q.id`,
+                    classIds
+                )
+            ]);
+            const classById = new Map(res.locals.navClasses.map((classItem) => [classItem.id, {
+                ...classItem,
+                courses: [],
+                quizzes: []
+            }]));
+            classCourses.forEach((course) => classById.get(course.class_id).courses.push(course));
+            classQuizzes.forEach((quiz) => classById.get(quiz.class_id).quizzes.push(quiz));
+            res.locals.navClasses = Array.from(classById.values());
+        }
+
+        if (res.locals.isTeacher) {
+            res.locals.navCourses = await all(
+                'SELECT id, name, sort_order FROM courses WHERE owner_id = ? ORDER BY sort_order, name COLLATE NOCASE, id',
+                [req.session.userId]
+            );
+
+            if (!res.locals.navCourses.length) {
+                const importUser = await get('SELECT id FROM users WHERE username = ?', ['import-user']);
+                if (importUser) {
+                    res.locals.navCourses = await all(
+                        'SELECT id, name, sort_order FROM courses WHERE owner_id = ? ORDER BY sort_order, name COLLATE NOCASE, id',
+                        [importUser.id]
+                    );
+                }
+            }
+        }
+        next();
+    } catch (err) {
+        console.error('Error loading shared navigation:', err.message);
+        next();
+    }
 });
 
 // Debug endpoint first - no auth, for testing

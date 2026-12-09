@@ -38,8 +38,9 @@
 <% if (!units || units.length === 0) { %>
 <p>No mastery data yet. Take some quizzes to start building mastery.</p>
 <% } else { %>
+  <% var linkedTaskIds = {}; %>
     <% units.forEach(function(u) { %>
-        <section class="mastery-unit">
+    <section class="mastery-unit"<% if (u.id) { %> id="unit-<%= u.id %>"<% } %>>
             <h2><%= u.name %></h2>
             <% if (!u.tasks || u.tasks.length === 0) { %>
                 <p><em>No tasks in this unit.</em></p>
@@ -53,7 +54,8 @@
                 </thead>
                 <tbody>
                 <% u.tasks.forEach(function(t) { %>
-                    <tr>
+                  <% var taskAnchor = linkedTaskIds[t.taskId] ? '' : 'task-' + t.taskId; linkedTaskIds[t.taskId] = true; %>
+                  <tr<% if (taskAnchor) { %> id="<%= taskAnchor %>"<% } %>>
                         <td><%= t.taskName %></td>
                         <td>
                             <% var pct = Math.round((t.mastery || 0) * 100); %>

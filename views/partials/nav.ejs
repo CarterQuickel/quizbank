@@ -1,20 +1,112 @@
-<nav class="site-nav" aria-label="Main">
+<button class="nav-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false">
+    <span aria-hidden="true">☰</span>
+</button>
+<button class="nav-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+<nav class="site-nav" id="site-navigation" aria-label="Main navigation" aria-hidden="true" inert>
     <a href="/">QuizBank</a>
     <a href="/classes">Classes</a>
-    <% if (typeof classItem !== 'undefined' && classItem) { %>
-        >&nbsp;<a href="/classes/<%= classItem.id %>"><%= classItem.name %></a>
+    <% if (typeof navClasses !== 'undefined' && navClasses.length) { %>
+        <% navClasses.forEach(function(navClass) { %>
+            <div class="nav-class-group">
+                <div class="nav-item course">
+                    <button class="nav-class-toggle" type="button" aria-label="Expand <%= navClass.name %> navigation" aria-expanded="false" aria-controls="nav-class-content-<%= navClass.id %>">
+                        <span aria-hidden="true">▼</span>
+                    </button>
+                    <a class="course-link" href="/classes#class-<%= navClass.id %>"<% if (typeof classItem !== 'undefined' && classItem && classItem.id === navClass.id) { %> aria-current="page"<% } %>><%= navClass.name %></a>
+                </div>
+                <div class="nav-class-content" id="nav-class-content-<%= navClass.id %>" hidden>
+                    <% if (navClass.role === 'teacher') { %>
+                        <div class="nav-item"><a href="/classes/<%= navClass.id %>">Manage class</a></div>
+                        <div class="nav-item"><a href="/classes/<%= navClass.id %>/mastery">Class mastery</a></div>
+                    <% } %>
+                    <% if (navClass.quizzes.length) { %>
+                        <span class="nav-class-label">Assigned quizzes</span>
+                        <% navClass.quizzes.forEach(function(navQuiz) { %>
+                            <div class="nav-item"><a href="/classes/<%= navClass.id %>/quizzes/<%= navQuiz.quiz_id %>/take"><%= navQuiz.title_override || navQuiz.name %></a></div>
+                        <% }); %>
+                    <% } %>
+                    <% if (navClass.role !== 'teacher' && !navClass.courses.length && !navClass.quizzes.length) { %>
+                        <p class="nav-class-empty">No courses or quizzes assigned</p>
+                    <% } %>
+                </div>
+            </div>
+        <% }); %>
     <% } %>
     <% if (typeof isTeacher !== 'undefined' && isTeacher) { %>
         <a href="/courses">My Courses</a>
     <% } %>
-    <% if (typeof isTeacher !== 'undefined' && isTeacher && typeof course !== 'undefined' && course) { %>
-        >&nbsp;<a href="/courses#course-<%= course.id %>"><%= course.name %></a>
-        >&nbsp;<a href="/courses/<%= course.id %>/tasks">Tasks</a>
-        >&nbsp;<a href="/courses/<%= course.id %>/units">Units</a>
-        >&nbsp;<a href="/courses/<%= course.id %>/vocab">Vocabulary</a>
-        >&nbsp;<a href="/courses/<%= course.id %>/quizzes">Quizzes</a>
-        >&nbsp;<a href="/courses/<%= course.id %>/questions">Questions</a>
+    <% if (typeof navCourses !== 'undefined' && navCourses.length) { %>
+        <% navCourses.forEach(function(navCourse) { %>
+            <div class="nav-course-group">
+                <div class="nav-item course">
+                    <button class="nav-course-toggle" type="button" aria-label="Expand <%= navCourse.name %> navigation" aria-expanded="false" aria-controls="nav-course-content-<%= navCourse.id %>">
+                        <span aria-hidden="true">▼</span>
+                    </button>
+                    <a class="course-link" href="/courses#course-<%= navCourse.id %>"<% if (typeof course !== 'undefined' && course && course.id === navCourse.id) { %> aria-current="page"<% } %>><%= navCourse.name %></a>
+                </div>
+                <div class="nav-course-content" id="nav-course-content-<%= navCourse.id %>" hidden>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/tasks">Tasks</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/units">Units</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/vocab">Vocabulary</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/quizzes">Quizzes</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/questions">Questions</a></div>
+                </div>
+            </div>
+        <% }); %>
     <% } %>
-    <span class="nav-user"><%= user %> | <a href="/logout">Logout</a></span>
+    <div class="nav-break" aria-hidden="true"></div>
+    <a href="/logout">Logout</a>
     <a href="https://forms.gle/rWL8EsEcLxp9uUTP7" target="_blank">Report Issue</a>
 </nav>
+
+<script>
+(function () {
+    var toggle = document.querySelector('.nav-toggle');
+    var nav = document.getElementById('site-navigation');
+    var backdrop = document.querySelector('.nav-backdrop');
+    if (!toggle || !nav || !backdrop) return;
+    function setOpen(open) {
+        document.body.classList.toggle('nav-open', open);
+        nav.classList.toggle('is-open', open);
+        nav.setAttribute('aria-hidden', String(!open));
+        nav.inert = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+        toggle.querySelector('span').textContent = open ? '×' : '☰';
+        backdrop.hidden = !open;
+        if (open) {
+            var firstLink = nav.querySelector('a');
+            if (firstLink) firstLink.focus();
+        } else {
+            toggle.focus();
+        }
+    }
+    toggle.addEventListener('click', function () {
+        setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+    });
+    nav.querySelectorAll('.nav-course-toggle').forEach(function (courseToggle) {
+        courseToggle.addEventListener('click', function () {
+            var expanded = courseToggle.getAttribute('aria-expanded') === 'true';
+            var content = document.getElementById(courseToggle.getAttribute('aria-controls'));
+            if (!content) return;
+            courseToggle.setAttribute('aria-expanded', String(!expanded));
+            courseToggle.setAttribute('aria-label', (expanded ? 'Expand ' : 'Collapse ') + courseToggle.parentElement.querySelector('a').textContent.trim() + ' navigation');
+            content.hidden = expanded;
+        });
+    });
+    nav.querySelectorAll('.nav-class-toggle').forEach(function (classToggle) {
+        classToggle.addEventListener('click', function () {
+            var expanded = classToggle.getAttribute('aria-expanded') === 'true';
+            var content = document.getElementById(classToggle.getAttribute('aria-controls'));
+            if (!content) return;
+            classToggle.setAttribute('aria-expanded', String(!expanded));
+            classToggle.setAttribute('aria-label', (expanded ? 'Expand ' : 'Collapse ') + classToggle.parentElement.querySelector('a').textContent.trim() + ' navigation');
+            content.hidden = expanded;
+        });
+    });
+    backdrop.addEventListener('click', function () { setOpen(false); });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') setOpen(false);
+    });
+})();
+</script>
