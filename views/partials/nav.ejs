@@ -1,11 +1,18 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
 <button class="nav-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false">
     <span aria-hidden="true">☰</span>
 </button>
 <button class="nav-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
 <nav class="site-nav" id="site-navigation" aria-label="Main navigation" aria-hidden="true" inert>
-    <a href="/">QuizBank</a>
-    <a href="/classes">Classes</a>
-    <% if (typeof navClasses !== 'undefined' && navClasses.length) { %>
+    <% if (typeof user !== 'undefined' && user) { %>
+        <a href="/">Dashboard</a>
+        <a href="/classes">Classes</a>
+    <% } else { %>
+        <a href="/login">Sign in</a>
+    <% } %>
+    <% if (typeof user !== 'undefined' && user && typeof navClasses !== 'undefined' && navClasses.length) { %>
         <% navClasses.forEach(function(navClass) { %>
             <div class="nav-class-group">
                 <div class="nav-item course">
@@ -32,10 +39,10 @@
             </div>
         <% }); %>
     <% } %>
-    <% if (typeof isTeacher !== 'undefined' && isTeacher) { %>
+    <% if (typeof user !== 'undefined' && user && typeof isTeacher !== 'undefined' && isTeacher) { %>
         <a href="/courses">My Courses</a>
     <% } %>
-    <% if (typeof navCourses !== 'undefined' && navCourses.length) { %>
+    <% if (typeof user !== 'undefined' && user && typeof navCourses !== 'undefined' && navCourses.length) { %>
         <% navCourses.forEach(function(navCourse) { %>
             <div class="nav-course-group">
                 <div class="nav-item course">
@@ -55,7 +62,9 @@
         <% }); %>
     <% } %>
     <div class="nav-break" aria-hidden="true"></div>
-    <a href="/logout">Logout</a>
+    <% if (typeof user !== 'undefined' && user) { %>
+        <a href="/logout">Logout</a>
+    <% } %>
     <a href="https://forms.gle/rWL8EsEcLxp9uUTP7" target="_blank">Report Issue</a>
 </nav>
 

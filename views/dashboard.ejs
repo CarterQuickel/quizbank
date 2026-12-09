@@ -1,0 +1,119 @@
+<%- include('partials/teacher-header', { title: 'Dashboard', user }) %>
+<section class="dashboard-hero">
+    <div>
+        <p class="dashboard-eyebrow"><%= isTeacher ? 'TEACHER WORKSPACE' : 'STUDENT WORKSPACE' %></p>
+        <h1>Welcome back, <span><%= user %></span></h1>
+        <p><%= isTeacher ? 'Pick up where you left off managing your courses and classes.' : 'Your classes, courses, and quizzes are ready when you are.' %></p>
+    </div>
+    <div class="dashboard-hero-actions">
+        <% if (isTeacher) { %>
+            <a href="/courses/new" class="btn">Create a course</a>
+        <% } %>
+        <a href="/classes" class="btn btn-secondary">View classes</a>
+    </div>
+</section>
+
+<section class="dashboard-stats" aria-label="Account overview">
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">▦</span>
+        <div><strong><%= totals.classes %></strong><span>Classes</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">▤</span>
+        <div><strong><%= totals.courses %></strong><span>Courses</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">✓</span>
+        <div><strong><%= totals.tasks %></strong><span>Learning tasks</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">✎</span>
+        <div><strong><%= totals.quizzes %></strong><span>Quizzes</span></div>
+    </article>
+</section>
+
+<div class="dashboard-columns">
+    <section class="dashboard-section">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2>Classes</h2>
+            </div>
+            <a href="/classes" class="dashboard-text-link">All classes <span aria-hidden="true">→</span></a>
+        </div>
+        <% if (!classes.length) { %>
+            <div class="dashboard-empty">
+                <h3>No classes yet</h3>
+                <p>Your classes will appear here once they’re connected to your account.</p>
+            </div>
+        <% } else { %>
+            <div class="dashboard-list">
+                <% classes.forEach(function(classItem) { %>
+                    <article class="dashboard-list-item">
+                        <div class="dashboard-list-icon" aria-hidden="true">▦</div>
+                        <div class="dashboard-list-copy">
+                            <div style="display: flex; flex-direction: row; gap: 0.5rem;">
+                                <h3><%= classItem.name %></h3>
+                                <span class="class-role"><%= classItem.role === 'teacher' ? 'teacher' : 'student' %></span>
+                                <% if (classItem.role === 'teacher') { %>
+                                    <span class="class-role" style="display: flex; flex-direction: row; gap: 0.25rem; align-items: center;">
+                                        <img src="/images/student.svg" alt="Student icon" style="width: 1rem; height: 1rem; filter: invert(1);">
+                                        <%= classItem.student_count %>
+                                    </span>
+                                <% } %>
+                            </div>
+                            <hr>
+                            <div style="display: flex; flex-direction: row; gap: 0.5rem; flex-wrap: wrap;">
+                                <div class="viewable"><span><%= classItem.course_count %></span> courses</div>
+                                <div class="viewable"><span><%= classItem.quiz_count %></span> quizzes</div>
+                            </div>
+                        </div>
+                        <a class="dashboard-item-link" href="<%= classItem.role === 'teacher' ? '/classes/' + classItem.id : '/classes#class-' + classItem.id %>">
+                            <%= classItem.role === 'teacher' ? 'Manage' : 'Open' %>
+                        </a>
+                    </article>
+                <% }); %>
+            </div>
+        <% } %>
+    </section>
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2><%= isTeacher ? 'Courses' : 'My courses' %></h2>
+            </div>
+            <% if (isTeacher) { %>
+                <a href="/courses" class="dashboard-text-link">All courses <span aria-hidden="true">→</span></a>
+            <% } %>
+        </div>
+        <% if (!courses.length) { %>
+            <div class="dashboard-empty">
+                <h3><%= isTeacher ? 'Start with a course' : 'No courses assigned yet' %></h3>
+                <p><%= isTeacher ? 'Create a course to organize tasks, vocabulary, questions, and quizzes.' : 'Courses assigned to your classes will show up here.' %></p>
+                <% if (isTeacher) { %>
+                    <a href="/courses/new" class="btn btn-small">Create a course</a>
+                <% } else { %>
+                    <a href="/classes" class="btn btn-small">View classes</a>
+                <% } %>
+            </div>
+        <% } else { %>
+            <div class="dashboard-course-grid">
+                <% courses.forEach(function(course) { %>
+                    <article class="dashboard-course-card">
+                        <div class="dashboard-course-icon" aria-hidden="true">▤</div>
+                        <h3><%= course.name %></h3>
+                        <div class="dashboard-course-links" style="display: flex; flex-direction: row; gap: 0.5rem; flex-wrap: wrap;">
+                                <div class="viewable"><span><%= course.taskCount %></span> tasks <% if (isTeacher) { %><a href="/courses/<%= course.id %>/tasks">✎</a><% } %></div>
+                                <div class="viewable"><span><%= course.unitCount %></span> units <% if (isTeacher) { %><a href="/courses/<%= course.id %>/units">✎</a><% } %></div>
+                                <div class="viewable"><span><%= course.vocabCount %></span> terms <% if (isTeacher) { %><a href="/courses/<%= course.id %>/vocab">✎</a><% } %></div>
+                                <div class="viewable"><span><%= course.quizCount %></span> quizzes <% if (isTeacher) { %><a href="/courses/<%= course.id %>/quizzes">✎</a><% } %></div>
+                        </div>
+                        <% if (!isTeacher) { %>
+                            <a class="btn btn-small" href="/courses/<%= course.id %>/mastery">View course</a>
+                        <% } %>
+                    </article>
+                <% }); %>
+            </div>
+        <% } %>
+    </section>
+</div>
+<%- include('partials/footer') %>

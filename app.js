@@ -185,6 +185,10 @@ app.get('/login', async (req, res) => {
     const oauthUrl = `${AUTH_URL}/oauth?redirectURL=${encodeURIComponent(LOGIN_REDIRECT_URL)}`;
     console.log('[DEBUG] GET /login', { hasToken: !!req.query.token, sessionUser: !!req.session?.user, queryKeys: Object.keys(req.query || {}) });
 
+    if (!req.query.token && req.session.user) {
+        return res.redirect('/');
+    }
+
     if (req.query.token) {
         let tokenData = jwt.decode(req.query.token);
         console.log('[DEBUG] Token decoded:', tokenData ? { displayName: tokenData.displayName, id: tokenData.id, sub: tokenData.sub } : 'null');
@@ -238,12 +242,108 @@ app.get('/login', async (req, res) => {
 
 app.get('/logout', (req, res) => {
     req.session.destroy();
-    res.redirect('/login');
+    res.redirect('/');
 });
 
-// / must be before teacher router so it matches first (original boilerplate behavior)
-app.get('/', isAuthenticated, (req, res) => {
-    res.render('index', { user: req.session.user });
+app.get('/', async (req, res) => {
+    if (!req.session || !req.session.user) {
+        return res.render('index', { user: null });
+    }
+
+    try {
+        if (req.session.userId == null) {
+            const userRow = await get('SELECT id FROM users WHERE username = ?', [req.session.user]);
+            if (!userRow) {
+                return res.status(401).render('index', { user: null });
+            }
+            req.session.userId = userRow.id;
+        }
+
+        const userId = req.session.userId;
+        const isTeacher = res.locals.isTeacher;
+        let courses;
+
+        if (isTeacher) {
+            courses = await all(
+                'SELECT id, name, owner_id FROM courses WHERE owner_id = ? ORDER BY sort_order, name COLLATE NOCASE, id',
+                [userId]
+            );
+            if (!courses.length) {
+                const importUser = await get('SELECT id FROM users WHERE username = ?', ['import-user']);
+                courses = importUser
+                    ? await all(
+                        'SELECT id, name, owner_id FROM courses WHERE owner_id = ? ORDER BY sort_order, name COLLATE NOCASE, id',
+                        [importUser.id]
+                    )
+                    : [];
+            }
+        } else {
+            courses = await all(
+                `SELECT DISTINCT c.id, c.name, c.owner_id
+                 FROM courses c
+                 JOIN class_courses cc ON cc.course_id = c.id
+                 JOIN class_members cm ON cm.class_id = cc.class_id
+                 WHERE cm.user_id = ? AND cm.role = 'student'
+                 ORDER BY c.name COLLATE NOCASE, c.id`,
+                [userId]
+            );
+        }
+
+        const classes = await all(
+            `SELECT c.id, c.name, cm.role,
+                    (SELECT COUNT(*) FROM class_members students
+                     WHERE students.class_id = c.id AND students.role = 'student') AS student_count,
+                    (SELECT COUNT(*) FROM class_courses cc
+                     WHERE cc.class_id = c.id) AS course_count,
+                    (SELECT COUNT(*) FROM class_quizzes cq
+                     WHERE cq.class_id = c.id) AS quiz_count
+             FROM classes c
+             JOIN class_members cm ON cm.class_id = c.id
+             WHERE cm.user_id = ?
+             ORDER BY CASE WHEN cm.role = 'teacher' THEN 0 ELSE 1 END,
+                      c.sort_order, c.name COLLATE NOCASE, c.id`,
+            [userId]
+        );
+
+        if (courses.length) {
+            const courseIds = courses.map((course) => course.id);
+            const placeholders = courseIds.map(() => '?').join(',');
+            const [tasks, units, vocab, quizzes] = await Promise.all([
+                all(`SELECT course_id, COUNT(*) AS count FROM tasks WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
+                all(`SELECT course_id, COUNT(*) AS count FROM units WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
+                all(`SELECT course_id, COUNT(*) AS count FROM vocab_terms WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
+                all(`SELECT course_id, COUNT(*) AS count FROM quizzes WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds)
+            ]);
+            const countMap = (rows) => new Map(rows.map((row) => [row.course_id, row.count]));
+            const taskCounts = countMap(tasks);
+            const unitCounts = countMap(units);
+            const vocabCounts = countMap(vocab);
+            const quizCounts = countMap(quizzes);
+            courses = courses.map((course) => ({
+                ...course,
+                taskCount: taskCounts.get(course.id) || 0,
+                unitCount: unitCounts.get(course.id) || 0,
+                vocabCount: vocabCounts.get(course.id) || 0,
+                quizCount: quizCounts.get(course.id) || 0
+            }));
+        }
+
+        res.render('dashboard', {
+            user: req.session.user,
+            isTeacher,
+            classes,
+            courses,
+            totals: {
+                classes: classes.length,
+                courses: courses.length,
+                tasks: courses.reduce((sum, course) => sum + course.taskCount, 0),
+                quizzes: courses.reduce((sum, course) => sum + course.quizCount, 0)
+            }
+        });
+    } catch (err) {
+        console.error('Error loading dashboard:', err.message);
+        res.status(500).send('Unable to load your dashboard.');
+    }
 });
 
 const teacherRouter = require('./routes/teacher');
