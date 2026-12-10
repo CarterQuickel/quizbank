@@ -308,23 +308,74 @@ app.get('/', async (req, res) => {
         if (courses.length) {
             const courseIds = courses.map((course) => course.id);
             const placeholders = courseIds.map(() => '?').join(',');
-            const [tasks, units, vocab, quizzes] = await Promise.all([
-                all(`SELECT course_id, COUNT(*) AS count FROM tasks WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
-                all(`SELECT course_id, COUNT(*) AS count FROM units WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
-                all(`SELECT course_id, COUNT(*) AS count FROM vocab_terms WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
-                all(`SELECT course_id, COUNT(*) AS count FROM quizzes WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds)
+            const [tasks, units, vocabCounts, quizzes, unitTasks, unitVocab, unitQuizzes] = await Promise.all([
+                all(`SELECT id, course_id, name, sort_order, task_number
+                     FROM tasks WHERE course_id IN (${placeholders})
+                     ORDER BY course_id, sort_order, name COLLATE NOCASE, id`, courseIds),
+                all(`SELECT id, course_id, name, sort_order
+                     FROM units WHERE course_id IN (${placeholders})
+                     ORDER BY course_id, sort_order, name COLLATE NOCASE, id`, courseIds),
+                all(`SELECT course_id, COUNT(*) AS count
+                     FROM vocab_terms WHERE course_id IN (${placeholders}) GROUP BY course_id`, courseIds),
+                all(`SELECT id, course_id, name, sort_order
+                     FROM quizzes WHERE course_id IN (${placeholders})
+                     ORDER BY course_id, sort_order, name COLLATE NOCASE, id`, courseIds),
+                all(`SELECT ut.unit_id, t.id, t.name, t.sort_order, t.task_number
+                     FROM unit_tasks ut
+                     JOIN tasks t ON t.id = ut.task_id
+                     WHERE t.course_id IN (${placeholders})
+                     ORDER BY ut.unit_id, ut.sort_order, t.sort_order, t.id`, courseIds),
+                all(`SELECT uv.unit_id, v.id, v.term, v.definition
+                     FROM unit_vocab uv
+                     JOIN vocab_terms v ON v.id = uv.vocab_term_id
+                     JOIN units u ON u.id = uv.unit_id
+                     WHERE u.course_id IN (${placeholders})
+                     ORDER BY uv.unit_id, uv.sort_order, v.sort_order, v.id`, courseIds),
+                all(`SELECT DISTINCT u.id AS unit_id, q.id, q.name, q.sort_order
+                     FROM units u
+                     JOIN unit_tasks ut ON ut.unit_id = u.id
+                     JOIN tasks t ON t.id = ut.task_id
+                     JOIN questions question ON question.task_id = t.id
+                     JOIN quiz_questions qq ON qq.question_id = question.id
+                     JOIN quizzes q ON q.id = qq.quiz_id AND q.course_id = u.course_id
+                     WHERE u.course_id IN (${placeholders})
+                     ORDER BY u.id, q.sort_order, q.name COLLATE NOCASE, q.id`, courseIds)
             ]);
-            const countMap = (rows) => new Map(rows.map((row) => [row.course_id, row.count]));
-            const taskCounts = countMap(tasks);
-            const unitCounts = countMap(units);
-            const vocabCounts = countMap(vocab);
-            const quizCounts = countMap(quizzes);
-            courses = courses.map((course) => ({
+            const courseById = new Map(courses.map((course) => [course.id, {
                 ...course,
-                taskCount: taskCounts.get(course.id) || 0,
-                unitCount: unitCounts.get(course.id) || 0,
-                vocabCount: vocabCounts.get(course.id) || 0,
-                quizCount: quizCounts.get(course.id) || 0
+                tasks: [],
+                units: [],
+                quizzes: []
+            }]));
+            const unitById = new Map();
+
+            units.forEach((unitRow) => {
+                const unit = { ...unitRow, tasks: [], vocab: [], quizzes: [] };
+                unitById.set(unit.id, unit);
+                courseById.get(unit.course_id).units.push(unit);
+            });
+            tasks.forEach((task) => courseById.get(task.course_id).tasks.push(task));
+            quizzes.forEach((quiz) => courseById.get(quiz.course_id).quizzes.push(quiz));
+            unitTasks.forEach((task) => {
+                const unit = unitById.get(task.unit_id);
+                if (unit) unit.tasks.push(task);
+            });
+            unitVocab.forEach((vocabTerm) => {
+                const unit = unitById.get(vocabTerm.unit_id);
+                if (unit) unit.vocab.push(vocabTerm);
+            });
+            unitQuizzes.forEach((quiz) => {
+                const unit = unitById.get(quiz.unit_id);
+                if (unit) unit.quizzes.push(quiz);
+            });
+
+            const vocabCountByCourse = new Map(vocabCounts.map((row) => [row.course_id, row.count]));
+            courses = Array.from(courseById.values()).map((course) => ({
+                ...course,
+                taskCount: course.tasks.length,
+                unitCount: course.units.length,
+                vocabCount: vocabCountByCourse.get(course.id) || 0,
+                quizCount: course.quizzes.length
             }));
         }
 

@@ -56,7 +56,7 @@
                                 <span class="class-role"><%= classItem.role === 'teacher' ? 'teacher' : 'student' %></span>
                                 <% if (classItem.role === 'teacher') { %>
                                     <span class="class-role" style="display: flex; flex-direction: row; gap: 0.25rem; align-items: center;">
-                                        <img src="/images/student.svg" alt="Student icon" style="width: 1rem; height: 1rem; filter: invert(1);">
+                                        <img src="/images/student.svg" alt="Student icon" style="width: 1rem; height: 1rem;">
                                         <%= classItem.student_count %>
                                     </span>
                                 <% } %>
@@ -81,9 +81,20 @@
             <div>
                 <h2><%= isTeacher ? 'Courses' : 'My courses' %></h2>
             </div>
-            <% if (isTeacher) { %>
-                <a href="/courses" class="dashboard-text-link">All courses <span aria-hidden="true">→</span></a>
-            <% } %>
+            <div class="dashboard-heading-actions">
+                <% if (courses.length > 0) { %>
+                    <nav class="dashboard-pagination" aria-label="Course pages" <%= courses.length < 2 ? 'hidden' : '' %>>
+                        <div class="dashboard-page-numbers">
+                            <% courses.forEach(function(course, courseIndex) { %>
+                                <button class="dashboard-page-number" type="button" data-page-number="<%= courseIndex %>" aria-label="Show course <%= courseIndex + 1 %>" <%= courseIndex ? '' : 'aria-current="page"' %>><%= courseIndex + 1 %></button>
+                            <% }); %>
+                        </div>
+                    </nav>
+                <% } %>
+                <% if (isTeacher) { %>
+                    <a href="/courses" class="dashboard-text-link">All courses <span aria-hidden="true">→</span></a>
+                <% } %>
+            </div>
         </div>
         <% if (!courses.length) { %>
             <div class="dashboard-empty">
@@ -96,22 +107,144 @@
                 <% } %>
             </div>
         <% } else { %>
-            <div class="dashboard-course-grid">
-                <% courses.forEach(function(course) { %>
-                    <article class="dashboard-course-card">
-                        <div class="dashboard-course-icon" aria-hidden="true">▤</div>
-                        <h3><%= course.name %></h3>
-                        <div class="dashboard-course-links" style="display: flex; flex-direction: row; gap: 0.5rem; flex-wrap: wrap;">
-                                <div class="viewable"><span><%= course.taskCount %></span> tasks <% if (isTeacher) { %><a href="/courses/<%= course.id %>/tasks">✎</a><% } %></div>
-                                <div class="viewable"><span><%= course.unitCount %></span> units <% if (isTeacher) { %><a href="/courses/<%= course.id %>/units">✎</a><% } %></div>
-                                <div class="viewable"><span><%= course.vocabCount %></span> terms <% if (isTeacher) { %><a href="/courses/<%= course.id %>/vocab">✎</a><% } %></div>
-                                <div class="viewable"><span><%= course.quizCount %></span> quizzes <% if (isTeacher) { %><a href="/courses/<%= course.id %>/quizzes">✎</a><% } %></div>
-                        </div>
-                        <% if (!isTeacher) { %>
-                            <a class="btn btn-small" href="/courses/<%= course.id %>/mastery">View course</a>
-                        <% } %>
-                    </article>
-                <% }); %>
+            <div class="dashboard-course-browser" data-course-browser>
+                <div class="dashboard-course-grid">
+                    <% courses.forEach(function(course, courseIndex) {
+                        var courseTasks = Array.isArray(course.tasks) ? course.tasks : [];
+                        var courseUnits = Array.isArray(course.units) ? course.units : [];
+                    %>
+                        <article class="dashboard-course-card" data-course-page="<%= courseIndex %>" <%= courseIndex ? 'hidden' : '' %>>
+                            <header class="dashboard-course-page-heading">
+                                <div class="dashboard-course-icon" aria-hidden="true">▤</div>
+                                <div>
+                                    <h3><%= course.name %></h3>
+                                </div>
+                                <% if (!isTeacher) { %>
+                                    <a class="btn btn-small" href="/courses/<%= course.id %>/mastery">View unit mastery</a>
+                                <% } %>
+                            </header>
+
+                            <details class="dashboard-content-group" open>
+                                <summary>Tasks <span><%= courseTasks.length %></span></summary>
+                                <% if (courseTasks.length) { %>
+                                    <ul class="dashboard-detail-list">
+                                        <% courseTasks.forEach(function(task) { %>
+                                            <li>
+                                                <% if (isTeacher) { %>
+                                                    <a href="/courses/<%= course.id %>/tasks/<%= task.id %>"><%= task.name %></a>
+                                                <% } else { %>
+                                                    <%= task.name %>
+                                                <% } %>
+                                            </li>
+                                        <% }); %>
+                                    </ul>
+                                <% } else { %>
+                                    <p class="dashboard-detail-empty">No tasks in this course yet.</p>
+                                <% } %>
+                            </details>
+
+                            <section class="dashboard-units">
+                                <h4>Units <span><%= courseUnits.length %></span></h4>
+                                <% if (courseUnits.length) { %>
+                                    <% courseUnits.forEach(function(unit) {
+                                        var unitTasks = Array.isArray(unit.tasks) ? unit.tasks : [];
+                                        var unitVocab = Array.isArray(unit.vocab) ? unit.vocab : [];
+                                        var unitQuizzes = Array.isArray(unit.quizzes) ? unit.quizzes : [];
+                                    %>
+                                        <details class="dashboard-unit-details">
+                                            <summary>
+                                                <span><%= unit.name %></span>
+                                                <span class="dashboard-unit-counts"><%= unitTasks.length %> tasks · <%= unitVocab.length %> terms · <%= unitQuizzes.length %> quizzes</span>
+                                            </summary>
+                                            <div class="dashboard-unit-content">
+                                                <section>
+                                                    <h5>Vocabulary</h5>
+                                                    <% if (unitVocab.length) { %>
+                                                        <ul class="dashboard-detail-list">
+                                                            <% unitVocab.slice(0, 3).forEach(function(term) { %>
+                                                                <li><strong><%= term.term %></strong></li>
+                                                            <% }); %>
+                                                        </ul>
+                                                        <% if (unitVocab.length > 3) { %>
+                                                            <p class="dashboard-detail-note">Showing 3 of <%= unitVocab.length %> terms.</p>
+                                                        <% } %>
+                                                    <% } else { %>
+                                                        <p class="dashboard-detail-empty">No vocabulary assigned.</p>
+                                                    <% } %>
+                                                    <% if (isTeacher) { %>
+                                                        <a class="dashboard-text-link" href="/courses/<%= course.id %>/units">Manage unit vocabulary →</a>
+                                                    <% } %>
+                                                </section>
+
+                                                <section>
+                                                    <h5>Quizzes</h5>
+                                                    <% if (unitQuizzes.length) { %>
+                                                        <ul class="dashboard-detail-list">
+                                                            <% unitQuizzes.slice(0, 3).forEach(function(quiz) { %>
+                                                                <li>
+                                                                    <% if (isTeacher) { %>
+                                                                        <a href="/courses/<%= course.id %>/quizzes/<%= quiz.id %>/edit"><%= quiz.name %></a>
+                                                                    <% } else { %>
+                                                                        <%= quiz.name %>
+                                                                    <% } %>
+                                                                </li>
+                                                            <% }); %>
+                                                        </ul>
+                                                        <% if (unitQuizzes.length > 3) { %>
+                                                            <p class="dashboard-detail-note">Showing 3 of <%= unitQuizzes.length %> quizzes.</p>
+                                                        <% } %>
+                                                    <% } else { %>
+                                                        <p class="dashboard-detail-empty">No quizzes use this unit yet.</p>
+                                                    <% } %>
+                                                    <% if (isTeacher) { %>
+                                                        <a class="dashboard-text-link" href="/courses/<%= course.id %>/quizzes">Manage quizzes →</a>
+                                                    <% } %>
+                                                </section>
+                                            </div>
+                                        </details>
+                                    <% }); %>
+                                <% } else { %>
+                                    <p class="dashboard-detail-empty">No units in this course yet.</p>
+                                <% } %>
+                            </section>
+                        </article>
+                    <% }); %>
+                </div>
+                <script>
+                (function() {
+                    var browser = document.querySelector('[data-course-browser]');
+                    if (!browser) return;
+                    var pages = Array.prototype.slice.call(browser.querySelectorAll('[data-course-page]'));
+                    var pagination = document.querySelector('.dashboard-pagination');
+                    if (pages.length < 2 || !pagination) return;
+
+                    var pageButtons = Array.prototype.slice.call(pagination.querySelectorAll('[data-page-number]'));
+                    var previousButton = pagination.querySelector('[data-page-previous]');
+                    var nextButton = pagination.querySelector('[data-page-next]');
+                    var status = pagination.querySelector('.dashboard-page-status');
+                    var currentPage = 0;
+
+                    function showPage(index) {
+                        currentPage = Math.max(0, Math.min(index, pages.length - 1));
+                        pages.forEach(function(page, pageIndex) {
+                            page.hidden = pageIndex !== currentPage;
+                        });
+                        pageButtons.forEach(function(button, pageIndex) {
+                            if (pageIndex === currentPage) button.setAttribute('aria-current', 'page');
+                            else button.removeAttribute('aria-current');
+                        });
+                        previousButton.disabled = currentPage === 0;
+                        nextButton.disabled = currentPage === pages.length - 1;
+                        status.textContent = (currentPage + 1) + ' of ' + pages.length;
+                    }
+
+                    pageButtons.forEach(function(button, pageIndex) {
+                        button.addEventListener('click', function() { showPage(pageIndex); });
+                    });
+                    pagination.hidden = false;
+                    showPage(0);
+                })();
+                </script>
             </div>
         <% } %>
     </section>
