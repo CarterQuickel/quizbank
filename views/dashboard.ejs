@@ -53,18 +53,18 @@
                         <div class="dashboard-list-copy">
                             <div style="display: flex; flex-direction: row; gap: 0.5rem;">
                                 <h3><%= classItem.name %></h3>
-                                <span class="class-role"><%= classItem.role === 'teacher' ? 'teacher' : 'student' %></span>
-                                <% if (classItem.role === 'teacher') { %>
-                                    <span class="class-role" style="display: flex; flex-direction: row; gap: 0.25rem; align-items: center;">
-                                        <img src="/images/student.svg" alt="Student icon" style="width: 1rem; height: 1rem;">
-                                        <%= classItem.student_count %>
-                                    </span>
-                                <% } %>
                             </div>
-                            <hr>
                             <div style="display: flex; flex-direction: row; gap: 0.5rem; flex-wrap: wrap;">
-                                <div class="viewable"><span><%= classItem.course_count %></span> courses</div>
-                                <div class="viewable"><span><%= classItem.quiz_count %></span> quizzes</div>
+                                <% if (classItem.role === 'teacher') { %>
+                                    <span class="class-role">Teacher</span>
+                                <% } %>
+                                <% if (classItem.role === 'teacher') { %>
+                                    <p style="display: flex; flex-direction: row; gap: 0.25rem; align-items: center;">
+                                        <%= classItem.student_count %> students · <%= classItem.course_count %> courses
+                                    </p>
+                                <% } else { %>
+                                    <p><span><%= classItem.course_count %></span> courses</p>
+                                <% } %>
                             </div>
                         </div>
                         <a class="dashboard-item-link" href="<%= classItem.role === 'teacher' ? '/classes/' + classItem.id : '/classes#class-' + classItem.id %>">
@@ -77,6 +77,7 @@
     </section>
 
     <section class="dashboard-section">
+        
         <div class="dashboard-section-heading">
             <div>
                 <h2><%= isTeacher ? 'Courses' : 'My courses' %></h2>
@@ -85,8 +86,11 @@
                 <% if (courses.length > 0) { %>
                     <nav class="dashboard-pagination" aria-label="Course pages" <%= courses.length < 2 ? 'hidden' : '' %>>
                         <div class="dashboard-page-numbers">
-                            <% courses.forEach(function(course, courseIndex) { %>
-                                <button class="dashboard-page-number" type="button" data-page-number="<%= courseIndex %>" aria-label="Show course <%= courseIndex + 1 %>" <%= courseIndex ? '' : 'aria-current="page"' %>><%= courseIndex + 1 %></button>
+                            <% courses.forEach(function(course, courseIndex) {
+                                var courseInitials = (course.name || '').match(/\b[a-z]/gi);
+                                var pageLabel = courseInitials ? courseInitials.join('').toUpperCase() : String(courseIndex + 1);
+                            %>
+                                <button class="dashboard-page-number" type="button" data-page-number="<%= courseIndex %>" aria-label="Show course <%= course.name %>" title="<%= course.name %>" <%= courseIndex ? '' : 'aria-current="page"' %>><%= pageLabel %></button>
                             <% }); %>
                         </div>
                     </nav>
@@ -123,26 +127,24 @@
                                     <a class="btn btn-small" href="/courses/<%= course.id %>/mastery">View unit mastery</a>
                                 <% } %>
                             </header>
-
                             <details class="dashboard-content-group" open>
                                 <summary>Tasks <span><%= courseTasks.length %></span></summary>
                                 <% if (courseTasks.length) { %>
-                                    <ul class="dashboard-detail-list">
+                                    <div class="dashboard-detail-list">
                                         <% courseTasks.forEach(function(task) { %>
-                                            <li>
+                                            <div class="dashboard-detail-item">
                                                 <% if (isTeacher) { %>
-                                                    <a href="/courses/<%= course.id %>/tasks/<%= task.id %>"><%= task.name %></a>
+                                                    <a style="text-decoration: none;" href="/courses/<%= course.id %>/tasks/<%= task.id %>"><%= task.name %></a>
                                                 <% } else { %>
                                                     <%= task.name %>
                                                 <% } %>
-                                            </li>
+                                            </div>
                                         <% }); %>
-                                    </ul>
+                                    </div>
                                 <% } else { %>
                                     <p class="dashboard-detail-empty">No tasks in this course yet.</p>
                                 <% } %>
                             </details>
-
                             <section class="dashboard-units">
                                 <h4>Units <span><%= courseUnits.length %></span></h4>
                                 <% if (courseUnits.length) { %>
@@ -160,14 +162,11 @@
                                                 <section>
                                                     <h5>Vocabulary</h5>
                                                     <% if (unitVocab.length) { %>
-                                                        <ul class="dashboard-detail-list">
-                                                            <% unitVocab.slice(0, 3).forEach(function(term) { %>
-                                                                <li><strong><%= term.term %></strong></li>
+                                                        <div class="dashboard-detail-list" style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                                                            <% unitVocab.forEach(function(term) { %>
+                                                                <span class="class-role" title="<%= term.definition || '' %>"><%= term.term %></span>
                                                             <% }); %>
-                                                        </ul>
-                                                        <% if (unitVocab.length > 3) { %>
-                                                            <p class="dashboard-detail-note">Showing 3 of <%= unitVocab.length %> terms.</p>
-                                                        <% } %>
+                                                        </div>
                                                     <% } else { %>
                                                         <p class="dashboard-detail-empty">No vocabulary assigned.</p>
                                                     <% } %>
@@ -217,13 +216,11 @@
                     var pages = Array.prototype.slice.call(browser.querySelectorAll('[data-course-page]'));
                     var pagination = document.querySelector('.dashboard-pagination');
                     if (pages.length < 2 || !pagination) return;
-
                     var pageButtons = Array.prototype.slice.call(pagination.querySelectorAll('[data-page-number]'));
                     var previousButton = pagination.querySelector('[data-page-previous]');
                     var nextButton = pagination.querySelector('[data-page-next]');
                     var status = pagination.querySelector('.dashboard-page-status');
                     var currentPage = 0;
-
                     function showPage(index) {
                         currentPage = Math.max(0, Math.min(index, pages.length - 1));
                         pages.forEach(function(page, pageIndex) {
@@ -233,11 +230,7 @@
                             if (pageIndex === currentPage) button.setAttribute('aria-current', 'page');
                             else button.removeAttribute('aria-current');
                         });
-                        previousButton.disabled = currentPage === 0;
-                        nextButton.disabled = currentPage === pages.length - 1;
-                        status.textContent = (currentPage + 1) + ' of ' + pages.length;
                     }
-
                     pageButtons.forEach(function(button, pageIndex) {
                         button.addEventListener('click', function() { showPage(pageIndex); });
                     });

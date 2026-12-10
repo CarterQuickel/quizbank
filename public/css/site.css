@@ -7,7 +7,7 @@
     --color-silver: #807f83;        /* Silver */
 
     /* Derived UI palette */
-    --color-primary: var(--color-spartan-green);
+    --color-primary: var(--color-forest-green);
     --color-primary-hover: #00743b;
     --color-surface: #f5f7f8;
     --color-card: #ffffff;
@@ -302,7 +302,7 @@ body > .page {
     padding: 0;
     border: 0;
     border-radius: var(--radius);
-    background: var(--color-spartan-green);
+    background: var(--color-forest-green);
     color: #fff;
     font: inherit;
     font-size: 1.5rem;
@@ -585,12 +585,6 @@ body.nav-open { overflow: hidden; }
     border-radius: 8px;
     font-size: 0.75rem;
     text-transform: uppercase;
-}
-
-.viewable {
-    box-shadow: var(--shadow-soft);
-    padding: 0.3rem 0.5rem;
-    border-radius: 8px;
 }
 
 .justifiable {
