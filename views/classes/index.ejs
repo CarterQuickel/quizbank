@@ -1,14 +1,54 @@
 <%- include('../partials/teacher-header', { title: 'Classes', user, course: null, breadcrumb: 'Classes' }) %>
-<h1>Classes</h1>
-
 <% const allClasses = (classesTeach || []).concat(classesStudent || []); %>
+<% const teachingClasses = allClasses.filter(function(c) { return c.role === 'teacher'; }); %>
+<% const learningClasses = allClasses.filter(function(c) { return c.role !== 'teacher'; }); %>
+<% const studentSeats = teachingClasses.reduce(function(total, c) { return total + (c.studentCount || 0); }, 0); %>
+<% const assignedQuizCount = allClasses.reduce(function(total, c) { return total + (c.quizzes || []).length; }, 0); %>
+
+<section class="dashboard-hero">
+    <div>
+        <p class="dashboard-eyebrow">CLASSROOM</p>
+        <h1>Your classes</h1>
+        <p>Manage your classes, assignments, and students in one place.</p>
+    </div>
+</section>
+
+<section class="dashboard-stats" aria-label="Class overview">
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">▦</span>
+        <div><strong><%= allClasses.length %></strong><span>Classes</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">◉</span>
+        <div><strong><%= teachingClasses.length %></strong><span>Teaching</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">◎</span>
+        <div><strong><%= learningClasses.length %></strong><span>Learning</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">✓</span>
+        <div><strong><%= studentSeats %></strong><span>Student seats</span></div>
+    </article>
+</section>
+
+<section class="dashboard-section">
+    <div class="dashboard-section-heading">
+        <div>
+            <h2>Classes</h2>
+        </div>
+        <span class="dashboard-text-link"><%= assignedQuizCount %> assigned quizzes</span>
+    </div>
 <% if (!allClasses.length) { %>
-<p>No classes found for your account.</p>
+    <div class="dashboard-empty">
+        <h3>No classes yet</h3>
+        <p>Your classes will appear here once they’re connected to your account.</p>
+    </div>
 <% } else { %>
-<div class="quiz-list-accordion reorderable-list" data-reorder-url="/api/classes/reorder">
+<div class="dashboard-list reorderable-list" data-reorder-url="/api/classes/reorder">
     <% allClasses.forEach(function(c, idx) { %>
-        <details class="quiz-list-details" id="class-<%= c.id %>" data-id="<%= c.id %>">
-            <summary class="quiz-list-summary">
+        <details class="dashboard-class-card" id="class-<%= c.id %>" data-id="<%= c.id %>">
+            <summary class="dashboard-class-summary">
                 <span class="reorderable-handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
                 <span class="unit-order" data-prefix=""><%= idx + 1 %></span>
                 <button
@@ -21,21 +61,24 @@
                 >
                     ⧉
                 </button>
-                <span class="quiz-list-name"><%= c.name %></span>
-                <span class="quiz-list-meta">
-                    <%= c.role === 'teacher' ? 'Teacher' : 'Student' %>
-                    &middot;
-                    <%= c.studentCount %> student<%= c.studentCount === 1 ? '' : 's' %>
+                <span class="dashboard-list-icon" aria-hidden="true">▦</span>
+                <div class="dashboard-class-heading">
+                    <span class="class-role"><%= c.role === 'teacher' ? 'Teacher' : 'Student' %></span>
+                    <h3><%= c.name %></h3>
+                    <span class="dashboard-class-meta">
+                        <%= c.studentCount %> student<%= c.studentCount === 1 ? '' : 's' %>
                     <% if ((c.courses || []).length) { %>
-                        &middot; <%= c.courses.length %> course<%= c.courses.length === 1 ? '' : 's' %>
+                        · <%= c.courses.length %> course<%= c.courses.length === 1 ? '' : 's' %>
                     <% } %>
                     <% if ((c.quizzes || []).length) { %>
-                        &middot; <%= c.quizzes.length %> quiz<%= c.quizzes.length === 1 ? '' : 'zes' %>
+                        · <%= c.quizzes.length %> quiz<%= c.quizzes.length === 1 ? '' : 'zes' %>
                     <% } %>
-                </span>
+                    </span>
+                </div>
                 <% if (c.role === 'teacher') { %>
                     <a href="/classes/<%= c.id %>" class="btn btn-small quiz-list-open-btn" onclick="event.stopPropagation()">Manage</a>
                 <% } %>
+                <span class="dashboard-class-chevron" aria-hidden="true"></span>
             </summary>
             <div class="quiz-list-content">
                 <p><strong>Students:</strong> <%= c.studentCount %></p>
@@ -106,6 +149,7 @@
 })();
 </script>
 <% } %>
+</section>
 
 <%- include('../partials/footer') %>
 
