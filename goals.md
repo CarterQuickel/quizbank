@@ -1,5 +1,6 @@
-- Remove/Archive stale/old/not in class students
+- Mastery ocassionally serves questions from already mastered tasks to ensure retention
 
+- Remove/Archive stale/old/not in class students
 
 - New manual unit/task should have number
 - show task id in dropdowns
