@@ -18,6 +18,7 @@ const { createRateLimiter } = require('../lib/rate-limit');
 const config = require('../lib/config');
 const { getQuestionTime, normalizeQuestionTime } = require('../lib/question-time-limit');
 const { stripQuestionMarkdown } = require('../lib/markdown');
+const { isTeacherToken } = require('../lib/teacher-access');
 const { isAllowedFilename, extractTextFromBuffer, countWords } = require('../lib/prompt-file-text');
 const {
     ensureUploadDir,

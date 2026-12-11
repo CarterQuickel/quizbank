@@ -6,7 +6,7 @@ const app = express();
 const session = require('express-session');
 const { io: ioClient } = require('socket.io-client');
 const SQLiteStore = require('connect-sqlite3')(session);
-const { get, run } = require('./lib/db');
+const { get, all, run } = require('./lib/db');
 const { createRateLimiter } = require('./lib/rate-limit');
 const config = require('./lib/config');
 const {
@@ -15,6 +15,7 @@ const {
     getAnonymousClientId
 } = require('./lib/formbar-http');
 const { verifyFormbarOAuthToken, findOrCreateLocalUser } = require('./lib/formbar-auth');
+const { isTeacherToken } = require('./lib/teacher-access');
 
 //Constants
 const PORT = process.env.PORT || 3000;
