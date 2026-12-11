@@ -60,6 +60,8 @@ console.log('[DEBUG] Env loaded:', {
 
 // Middleware
 app.set('view engine', 'ejs');
+// Required behind HTTPS reverse proxies so secure session cookies work.
+app.set('trust proxy', 1);
 app.use(express.static('public'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -68,11 +70,21 @@ app.use((req, res, next) => {
     next();
 });
 
+const isProductionHttps =
+    String(process.env.NODE_ENV || '').toLowerCase() === 'production' ||
+    /^https:\/\//i.test(THIS_URL) ||
+    /^https:\/\//i.test(String(process.env.THIS_URL || ''));
+
 app.use(session({
     store: new SQLiteStore({ db: 'sessions.db', dir: './db' }),
     secret: SESSION_SECRET,
     resave: false,
-    saveUninitialized: false
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isProductionHttps
+    }
 }))
 
 function isAuthenticated(req, res, next) {
@@ -127,29 +139,40 @@ app.use(progressRouter);
 app.get('/login', async (req, res) => {
     console.log('[DEBUG] GET /login', { hasToken: !!req.query.token, sessionUser: !!req.session?.user, queryKeys: Object.keys(req.query || {}) });
 
+    // Already logged in — do not bounce back through Formbar OAuth.
+    if (!req.query.token && req.session?.user && req.session?.userId) {
+        return res.redirect('/');
+    }
+
     if (req.query.token) {
         const formbarToken = String(req.query.token);
 
         try {
             // Formbar RC: verify OAuth token via API Bearer /user/me (do not trust jwt.decode alone).
             const me = await verifyFormbarOAuthToken(formbarToken);
-            if (!me || me.id == null || !me.displayName) {
-                console.log('[DEBUG] Invalid or unverifiable Formbar token, redirecting to OAuth');
-                return res.redirect(oauthRedirectUrl);
+            const displayName = me && (me.displayName || me.username || me.name);
+            if (!me || me.id == null || !displayName) {
+                // Do NOT redirect back to Formbar OAuth here — that creates an infinite loop
+                // when Formbar immediately re-issues a token for an already-logged-in user.
+                console.log('[DEBUG] Invalid or unverifiable Formbar token');
+                req.session.destroy(() => {});
+                return res.status(401).send(
+                    'Invalid or expired Formbar login token. Close this tab, open QuizBank again, and retry login.'
+                );
             }
 
             const formbarId = me.id;
-            const localUser = await findOrCreateLocalUser(formbarId, me.displayName);
+            const localUser = await findOrCreateLocalUser(formbarId, displayName);
 
             req.session.formbarToken = formbarToken;
             req.session.token = me;
-            req.session.user = localUser.username || me.displayName;
+            req.session.user = localUser.username || displayName;
             req.session.userId = localUser.id;
 
             // Keep username in sync with Formbar display name when linked by formbar_id.
-            if (localUser.username !== me.displayName) {
-                await run('UPDATE users SET username = ? WHERE id = ?', [me.displayName, localUser.id]);
-                req.session.user = me.displayName;
+            if (localUser.username !== displayName) {
+                await run('UPDATE users SET username = ? WHERE id = ?', [displayName, localUser.id]);
+                req.session.user = displayName;
             }
 
             console.log('[DEBUG] User saved, session.userId=', req.session.userId);
