@@ -42,6 +42,8 @@
   - `GET /api/course/:id?pick=10` (random, max 25)
   - `GET /api/course/:id?pick=10&student=123` (mastery-weighted)
   - `GET /api/course/:id?generate=10&task=5&context=...` (generated only, not saved; max 10)
+- Course mastery (session or linked Formbar API key; teachers/managers may pass `?student=` to view an enrolled student):
+  - `GET /api/course/:id/mastery`
 - Access to private course API data requires either:
   - owner session, or
   - `?api_key=...` / `Authorization: Bearer ...`
@@ -57,11 +59,13 @@
    - Create/update `.env` with at least:
      - `PORT=3000`
      - `SESSION_SECRET=...`
-     - `AUTH_URL=...`
+     - `FORMBAR_CLIENT_URL=https://formbeta.yorktechapps.com` (OAuth host; `AUTH_URL` still accepted as alias)
+     - `FORMBAR_API_URL=https://formbarapi.yorktechapps.com` (REST `/api/v1` + Socket.IO)
      - `THIS_URL=http://localhost:3000` (base URL, no `/login` suffix needed)
-     - `API_KEY=...`
+     - `API_KEY=...` (Formbar user API key; Manager recommended for class/poll admin)
      - `DATABASE_FILE=./db/app.db`
      - `OPENAI_API_KEY=...` (required for question generation)
+
 3. **Initialize/migrate database**
    - `npm run init-db`
    - `npm run migrate`
@@ -69,4 +73,10 @@
    - `npm start`
 5. **Open in browser**
    - `http://localhost:3000`
+
+### Formbar RC notes
+
+Formbar RC splits the web client and API. QuizBank redirects login to the **client** (`/oauth?redirectURL=...`), then verifies the returned token with `GET /api/v1/user/me` on the **API** using `Authorization: Bearer`. Server-side class sync, polls, and API-key auth use `API_KEY` against `FORMBAR_API_URL` (`/api/v1`), including `X-Anonymous-Client-Id` with a single retry on HTTP 428.
+
+For production HTTPS (e.g. `https://quizbank.yorktechapps.com`), set `THIS_URL` to that exact public base URL (no `/login` suffix). QuizBank enables `trust proxy` and secure session cookies when `THIS_URL` is `https://...`. A wrong `THIS_URL` or missing secure cookies causes an OAuth redirect loop.
 

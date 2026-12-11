@@ -3,7 +3,7 @@ const { get, all, run } = require('../lib/db');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
-const { syncClassesForUser } = require('../lib/formbar-classes');
+const { syncClassesForUser, syncClassStudents } = require('../lib/formbar-classes');
 const { createPollFromQuestionForUser } = require('../lib/formbar-polls');
 const {
     getOrCreateActiveAttempt,
@@ -17,12 +17,33 @@ const multer = require('multer');
 const { createRateLimiter } = require('../lib/rate-limit');
 const config = require('../lib/config');
 const { getQuestionTime, normalizeQuestionTime } = require('../lib/question-time-limit');
-const { isTeacherToken } = require('../lib/teacher-access');
+const { stripQuestionMarkdown } = require('../lib/markdown');
+const { isAllowedFilename, extractTextFromBuffer, countWords } = require('../lib/prompt-file-text');
+const {
+    ensureUploadDir,
+    hashBuffer,
+    writeUploadedFile,
+    validateComboLimits,
+    upsertGenerationPrompt,
+    touchPrompt,
+    buildAdditionalContext,
+    normalizePromptText,
+    formatBytes
+} = require('../lib/prompt-context');
+const { improvePromptText } = require('../lib/prompt-improver');
 
 const router = express.Router();
 
 function isTeacher(req) {
     return isTeacherToken(req.session && req.session.token);
+}
+
+async function resolveUserFromParam(studentParam) {
+    const value = String(studentParam || '').trim();
+    if (!/^\d+$/.test(value)) return null;
+    const id = Number(value);
+    return (await get('SELECT id, username, formbar_id FROM users WHERE formbar_id = ?', [id])) ||
+        (await get('SELECT id, username, formbar_id FROM users WHERE id = ?', [id]));
 }
 
 function requireTeacher(req, res, next) {
@@ -372,11 +393,28 @@ router.get('/courses/:courseId/export-template', requireCourseOwner, async (req,
 // Simple in-memory import storage keyed by a random token
 const importStore = new Map();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const promptUpload = multer({
+    storage: multer.memoryStorage(),
+    // Busboy emits `limit` at exactly fileSize bytes, so add 1 to accept files at the cap.
+    limits: { fileSize: config.promptFileMaxBytes + 1 }
+});
 const questionGenerateLimiter = createRateLimiter({
     windowMs: config.questionGenerateRateLimitWindowMs,
     max: config.questionGenerateRateLimitMax,
     message: 'Too many question generation requests, please wait a minute'
 });
+
+function normalizePromptFilesFromBody(files) {
+    if (!Array.isArray(files)) return [];
+    return files.map((f) => ({
+        contentHash: String(f.contentHash || '').trim(),
+        originalName: String(f.originalName || f.name || 'file').trim() || 'file',
+        storedName: f.storedName ? String(f.storedName) : undefined,
+        mimeType: f.mimeType || f.mime || null,
+        byteSize: Number(f.byteSize) || 0,
+        wordCount: Number(f.wordCount) || 0
+    })).filter((f) => f.contentHash);
+}
 
 function generateImportToken() {
     return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
@@ -536,6 +574,100 @@ router.post('/courses/:courseId/import/confirm', requireCourseOwner, async (req,
     const results = [];
     const taskKeyToTaskId = new Map(); // user Task ID/Number from Course sheet -> DB task id
     const unitKeyToUnitId = new Map(); // user Unit ID/Number from Course sheet -> DB unit id
+    const taskResolveCache = new Map(); // task key -> DB task id (or null)
+    const unitResolveCache = new Map(); // unit key -> DB unit id (or null)
+
+    // Resolve a spreadsheet Task ID/Number/Name to a DB task id in this course.
+    // Prefer mappings created while importing the Course sheet; otherwise look up
+    // existing course tasks by task_number, DB id, sort_order, or name.
+    async function resolveTaskId(taskKeyRaw) {
+        const key = (taskKeyRaw || '').toString().trim();
+        if (!key) return null;
+        if (taskResolveCache.has(key)) return taskResolveCache.get(key);
+
+        const mapped = taskKeyToTaskId.get(key) || null;
+        if (mapped) {
+            taskResolveCache.set(key, mapped);
+            return mapped;
+        }
+
+        let row = null;
+        const n = parseInt(key, 10);
+        if (!Number.isNaN(n)) {
+            // Prefer user-facing task_number (what templates export as Task ID)
+            row = await get(
+                'SELECT id FROM tasks WHERE task_number = ? AND course_id = ?',
+                [n, req.courseId]
+            );
+            if (!row) {
+                row = await get(
+                    'SELECT id FROM tasks WHERE id = ? AND course_id = ?',
+                    [n, req.courseId]
+                );
+            }
+            if (!row) {
+                // Legacy: treat n as 1-based index mapped to sort_order
+                const sortOrder = n > 0 ? n - 1 : n;
+                row = await get(
+                    'SELECT id FROM tasks WHERE sort_order = ? AND course_id = ?',
+                    [sortOrder, req.courseId]
+                );
+            }
+        }
+
+        if (!row) {
+            row = await get(
+                'SELECT id FROM tasks WHERE name = ? AND course_id = ?',
+                [key, req.courseId]
+            );
+        }
+
+        const id = row ? row.id : null;
+        taskResolveCache.set(key, id);
+        return id;
+    }
+
+    // Resolve a spreadsheet Unit ID/Number/Name to a DB unit id in this course.
+    // Templates export Unit ID as visible unit number (sort_order + 1), not DB id.
+    async function resolveUnitId(unitKeyRaw) {
+        const key = (unitKeyRaw || '').toString().trim();
+        if (!key) return null;
+        if (unitResolveCache.has(key)) return unitResolveCache.get(key);
+
+        const mapped = unitKeyToUnitId.get(key) || null;
+        if (mapped) {
+            unitResolveCache.set(key, mapped);
+            return mapped;
+        }
+
+        let row = null;
+        const n = parseInt(key, 10);
+        if (!Number.isNaN(n)) {
+            // Prefer exported Unit Number (sort_order + 1)
+            const sortOrder = n > 0 ? n - 1 : n;
+            row = await get(
+                'SELECT id FROM units WHERE course_id = ? AND sort_order = ?',
+                [req.courseId, sortOrder]
+            );
+            if (!row) {
+                row = await get(
+                    'SELECT id FROM units WHERE course_id = ? AND id = ?',
+                    [req.courseId, n]
+                );
+            }
+        }
+
+        if (!row) {
+            row = await get(
+                'SELECT id FROM units WHERE course_id = ? AND name = ?',
+                [req.courseId, key]
+            );
+        }
+
+        const id = row ? row.id : null;
+        unitResolveCache.set(key, id);
+        return id;
+    }
 
     function addResultForType(type, name, status, stats) {
         results.push({
@@ -823,18 +955,16 @@ router.post('/courses/:courseId/import/confirm', requireCourseOwner, async (req,
                 const taskKeyRaw = getField(values, ['Task ID', 'Task Number']);
                 const key = (taskKeyRaw || '').toString().trim();
                 if (key) {
-                    // When a task identifier is present on the vocab sheet, it should
-                    // correspond to a Task ID defined on the Course sheet (preferred)
-                    // or, if not present there, to an existing task name in the course.
-                    let taskId = taskKeyToTaskId.get(key) || null;
+                    // Prefer Course-sheet mapping; otherwise resolve against existing
+                    // tasks in this course (task_number / id / name).
+                    const taskId = await resolveTaskId(key);
                     if (!taskId) {
-                        // Fallback: interpret the key as a task name.
                         rowErrors.push({
                             rowNumber: r.rowNumber,
                             message:
                                 'Task identifier "' +
                                 key +
-                                '" does not match any Task ID from the Course sheet. It is treated as a label only for now.'
+                                '" does not match any task in this course.'
                         });
                     }
                 }
@@ -844,15 +974,10 @@ router.post('/courses/:courseId/import/confirm', requireCourseOwner, async (req,
                 const unitKeyRaw = getField(values, ['Unit ID', 'Unit Number', 'Unit Name']);
                 const unitKey = (unitKeyRaw || '').toString().trim();
                 if (unitKey) {
-                    const mappedUnitId = unitKeyToUnitId.get(unitKey) || null;
-                    const byMapped = mappedUnitId
-                        ? await get('SELECT id FROM units WHERE course_id = ? AND id = ?', [req.courseId, mappedUnitId])
-                        : null;
-                    const byId = Number.isFinite(parseInt(unitKey, 10))
-                        ? await get('SELECT id FROM units WHERE course_id = ? AND id = ?', [req.courseId, parseInt(unitKey, 10)])
-                        : null;
-                    const byName = await get('SELECT id FROM units WHERE course_id = ? AND name = ?', [req.courseId, unitKey]);
-                    if (!byMapped && !byId && !byName) {
+                    // Prefer Course-sheet mapping; otherwise resolve against existing
+                    // units in this course (unit number / id / name).
+                    const unitId = await resolveUnitId(unitKey);
+                    if (!unitId) {
                         rowErrors.push({
                             rowNumber: r.rowNumber,
                             message: 'Unit reference "' + unitKey + '" does not match any unit in this course.'
@@ -907,37 +1032,22 @@ router.post('/courses/:courseId/import/confirm', requireCourseOwner, async (req,
                     // Associate uploaded vocab to units.
                     // Priority:
                     // 1) Explicit unit reference columns (Unit ID/Unit Number/Unit Name)
-                    // 2) Unit(s) inferred from Task ID/Task Number mapping from Course sheet
+                    // 2) Unit(s) inferred from Task ID/Task Number against existing course tasks
                     if (vocabId) {
                         const unitIds = [];
 
                         const unitKeyRaw = getField(values, ['Unit ID', 'Unit Number', 'Unit Name']);
                         const unitKey = (unitKeyRaw || '').toString().trim();
                         if (unitKey) {
-                            const mappedUnitId = unitKeyToUnitId.get(unitKey) || null;
-                            if (mappedUnitId && !unitIds.includes(mappedUnitId)) {
-                                unitIds.push(mappedUnitId);
-                            }
-                            const unitIdNum = parseInt(unitKey, 10);
-                            if (!Number.isNaN(unitIdNum)) {
-                                const unitById = await get(
-                                    'SELECT id FROM units WHERE course_id = ? AND id = ?',
-                                    [req.courseId, unitIdNum]
-                                );
-                                if (unitById) unitIds.push(unitById.id);
-                            }
-                            const unitByName = await get(
-                                'SELECT id FROM units WHERE course_id = ? AND name = ?',
-                                [req.courseId, unitKey]
-                            );
-                            if (unitByName && !unitIds.includes(unitByName.id)) {
-                                unitIds.push(unitByName.id);
+                            const resolvedUnitId = await resolveUnitId(unitKey);
+                            if (resolvedUnitId && !unitIds.includes(resolvedUnitId)) {
+                                unitIds.push(resolvedUnitId);
                             }
                         } else {
                             const taskKeyRaw = getField(values, ['Task ID', 'Task Number']);
                             const taskKey = (taskKeyRaw || '').toString().trim();
                             if (taskKey) {
-                                const mappedTaskId = taskKeyToTaskId.get(taskKey) || null;
+                                const mappedTaskId = await resolveTaskId(taskKey);
                                 if (mappedTaskId) {
                                     const unitRows = await all(
                                         'SELECT unit_id FROM unit_tasks WHERE task_id = ? ORDER BY sort_order, unit_id',
@@ -1002,56 +1112,6 @@ router.post('/courses/:courseId/import/confirm', requireCourseOwner, async (req,
                 message: 'Required columns "Task ID/Task Number" and "Question" (or Prompt) are missing.'
             });
             return { status: 'failed', stats };
-        }
-
-        // Resolve a task from the user-provided task identifier.
-        // First, prefer Task IDs defined on the Course import sheet (taskKeyToTaskId).
-        // If not found there, treat the key as either a numeric DB id/1-based number
-        // or a task name within this course.
-        const taskCache = new Map();
-
-        async function resolveTaskId(taskKeyRaw) {
-            const key = (taskKeyRaw || '').toString().trim();
-            if (!key) return null;
-            if (taskCache.has(key)) return taskCache.get(key);
-
-            // Prefer mapping established from the Course sheet
-            let mapped = taskKeyToTaskId.get(key) || null;
-            if (mapped) {
-                taskCache.set(key, mapped);
-                return mapped;
-            }
-
-            let row = null;
-
-            // Try numeric interpretations first: DB id or sort_order-based "task number"
-            const n = parseInt(key, 10);
-            if (!Number.isNaN(n)) {
-                row = await get(
-                    'SELECT id FROM tasks WHERE id = ? AND course_id = ?',
-                    [n, req.courseId]
-                );
-                if (!row) {
-                    // Treat n as 1-based task number mapped to sort_order
-                    const sortOrder = n > 0 ? n - 1 : n;
-                    row = await get(
-                        'SELECT id FROM tasks WHERE sort_order = ? AND course_id = ?',
-                        [sortOrder, req.courseId]
-                    );
-                }
-            }
-
-            // Fallback: match by task name
-            if (!row) {
-                row = await get(
-                    'SELECT id FROM tasks WHERE name = ? AND course_id = ?',
-                    [key, req.courseId]
-                );
-            }
-
-            const id = row ? row.id : null;
-            taskCache.set(key, id);
-            return id;
         }
 
         const rowErrors = [];
@@ -1235,20 +1295,20 @@ router.post('/courses/:id/delete', requireCourseOwner, async (req, res) => {
         if (classRows && classRows.length) {
             const classIds = classRows.map(r => r.class_id);
             const placeholders = classIds.map(() => '?').join(',');
-            const studentRows = await all(
+            const memberRows = await all(
                 `SELECT DISTINCT user_id
                  FROM class_members
-                 WHERE class_id IN (${placeholders}) AND role = 'student'`,
+                 WHERE class_id IN (${placeholders})`,
                 classIds
             );
-            const studentIds = (studentRows || []).map(r => r.user_id);
-            if (studentIds.length) {
-                const studentPlaceholders = studentIds.map(() => '?').join(',');
+            const memberIds = (memberRows || []).map(r => r.user_id);
+            if (memberIds.length) {
+                const memberPlaceholders = memberIds.map(() => '?').join(',');
                 await run(
                     `DELETE FROM task_mastery
                      WHERE course_id = ?
-                       AND user_id IN (${studentPlaceholders})`,
-                    [courseId, ...studentIds]
+                       AND user_id IN (${memberPlaceholders})`,
+                    [courseId, ...memberIds]
                 );
             }
         }
@@ -1288,6 +1348,7 @@ router.post('/courses/:id/delete', requireCourseOwner, async (req, res) => {
         }
 
         // 4) Delete tasks, units, vocab, and quizzes for this course.
+        await run('UPDATE classes SET focused_course_id = NULL WHERE focused_course_id = ?', [courseId]);
         await run('DELETE FROM tasks WHERE course_id = ?', [courseId]);
         await run('DELETE FROM vocab_terms WHERE course_id = ?', [courseId]);
         await run('DELETE FROM units WHERE course_id = ?', [courseId]);
@@ -1634,16 +1695,33 @@ router.post('/courses/:courseId/tasks/:tid/questions/:qid/formbar-poll', require
 
 router.get('/courses/:courseId/mastery', requireLogin, async (req, res) => {
     const courseId = parseInt(req.params.courseId);
-    const userId = req.session.userId;
-    if (!userId || !courseId) return res.redirect('/classes');
+    const requesterId = req.session.userId;
+    if (!requesterId || !courseId) return res.redirect('/classes');
 
-    // Teachers do not have personal mastery; redirect them to classes.
-    if (isTeacher(req)) {
-        return res.redirect('/classes');
-    }
+    const requestedUser = req.query.student != null
+        ? await resolveUserFromParam(req.query.student)
+        : null;
+    if (req.query.student != null && !requestedUser) return res.redirect('/classes');
+    const targetUser = requestedUser || await get(
+        'SELECT id, username, formbar_id FROM users WHERE id = ?',
+        [requesterId]
+    );
+    if (!targetUser) return res.redirect('/classes');
+
+    const viewingAnotherStudent = Number(targetUser.id) !== Number(requesterId);
+    if (viewingAnotherStudent && !isTeacher(req)) return res.redirect('/classes');
 
     const course = await get('SELECT id, name FROM courses WHERE id = ?', [courseId]);
     if (!course) return res.redirect('/classes');
+
+    const enrolled = await get(
+        `SELECT cm.user_id
+         FROM class_members cm
+         JOIN class_courses cc ON cc.class_id = cm.class_id
+         WHERE cm.user_id = ? AND cc.course_id = ?`,
+        [targetUser.id, courseId]
+    );
+    if (!enrolled) return res.redirect('/classes');
 
     const rows = await all(
         `SELECT t.id as task_id,
@@ -1662,7 +1740,7 @@ router.get('/courses/:courseId/mastery', requireLogin, async (req, res) => {
                AND tm.course_id = ?
          WHERE t.course_id = ?
          ORDER BY unit_order, unit_id, task_order, t.id`,
-        [userId, courseId, courseId]
+        [targetUser.id, courseId, courseId]
     );
 
     const units = {};
@@ -1685,6 +1763,8 @@ router.get('/courses/:courseId/mastery', requireLogin, async (req, res) => {
     res.render('mastery/student', {
         user: req.session.user,
         course,
+        masteryUser: targetUser,
+        isOwnMastery: !viewingAnotherStudent,
         units: Object.values(units)
     });
 });
@@ -1693,11 +1773,6 @@ router.get('/courses/:courseId/mastery/coach', requireLogin, async (req, res) =>
     const courseId = parseInt(req.params.courseId);
     const userId = req.session.userId;
     if (!userId || !courseId) return res.redirect('/classes');
-
-    // Teachers do not have personal mastery; redirect them to classes.
-    if (isTeacher(req)) {
-        return res.redirect('/classes');
-    }
 
     const course = await get('SELECT id, name FROM courses WHERE id = ?', [courseId]);
     if (!course) return res.redirect('/classes');
@@ -1791,8 +1866,8 @@ router.post('/courses/:courseId/progress-test', requireLogin, async (req, res) =
          FROM classes c
          JOIN class_members cm ON cm.class_id = c.id
          JOIN class_courses cc ON cc.class_id = c.id
-         WHERE cm.user_id = ? AND cc.course_id = ?
-         ORDER BY c.sort_order, c.id
+         WHERE cm.user_id = ? AND cc.course_id = ? AND (cm.is_active = 1 OR cm.role = 'teacher')
+         ORDER BY cm.is_active DESC, c.sort_order, c.id
          LIMIT 1`,
         [userId, courseId]
     );
@@ -1821,8 +1896,8 @@ router.post('/courses/:courseId/overall-test', requireLogin, async (req, res) =>
          FROM classes c
          JOIN class_members cm ON cm.class_id = c.id
          JOIN class_courses cc ON cc.class_id = c.id
-         WHERE cm.user_id = ? AND cc.course_id = ?
-         ORDER BY c.sort_order, c.id
+         WHERE cm.user_id = ? AND cc.course_id = ? AND (cm.is_active = 1 OR cm.role = 'teacher')
+         ORDER BY cm.is_active DESC, c.sort_order, c.id
          LIMIT 1`,
         [userId, courseId]
     );
@@ -1997,8 +2072,168 @@ router.get('/courses/:courseId/questions', requireCourseOwner, async (req, res) 
         user: req.session.user,
         course: req.course,
         units,
-        generatorRoundCount: config.questionGeneratorRoundCount
+        generatorRoundCount: config.questionGeneratorRoundCount,
+        promptLimits: {
+            maxFileBytes: config.promptFileMaxBytes,
+            maxTotalBytes: config.promptFilesTotalMaxBytes,
+            maxWords: config.promptContextMaxWords,
+            maxFiles: config.promptFilesMaxCount
+        }
     });
+});
+
+router.post('/courses/:courseId/prompts/upload', requireCourseOwner, (req, res, next) => {
+    promptUpload.single('file')(req, res, (err) => {
+        if (err) {
+            const msg = err.code === 'LIMIT_FILE_SIZE'
+                ? 'File exceeds the ' + formatBytes(config.promptFileMaxBytes) + ' size limit.'
+                : (err.message || 'Upload failed');
+            return res.status(400).json({ error: msg });
+        }
+        next();
+    });
+}, async (req, res) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ error: 'No file uploaded.' });
+        }
+        const originalName = req.file.originalname || 'file';
+        if (!isAllowedFilename(originalName)) {
+            return res.status(400).json({ error: 'Unsupported file type. Allowed: txt, md, csv, pdf, docx.' });
+        }
+        if (req.file.size > config.promptFileMaxBytes) {
+            return res.status(400).json({
+                error: 'File exceeds the ' + formatBytes(config.promptFileMaxBytes) + ' size limit.'
+            });
+        }
+        ensureUploadDir();
+        let extractedText;
+        try {
+            extractedText = await extractTextFromBuffer(req.file.buffer, originalName);
+        } catch (err) {
+            return res.status(400).json({ error: err.message || 'Could not read file text.' });
+        }
+        const contentHash = hashBuffer(req.file.buffer);
+        const wordCount = countWords(extractedText);
+        const storedName = writeUploadedFile({
+            buffer: req.file.buffer,
+            contentHash,
+            originalName,
+            extractedText
+        });
+        res.json({
+            contentHash,
+            originalName,
+            storedName,
+            mimeType: req.file.mimetype || null,
+            byteSize: req.file.size,
+            wordCount
+        });
+    } catch (err) {
+        console.error('Prompt file upload error:', err);
+        res.status(500).json({ error: err.message || 'Upload failed' });
+    }
+});
+
+router.post('/courses/:courseId/prompts/save', requireCourseOwner, async (req, res) => {
+    try {
+        const promptText = normalizePromptText(
+            (req.body && (req.body.promptText != null ? req.body.promptText : req.body.additionalContext)) || ''
+        );
+        const files = normalizePromptFilesFromBody(req.body && req.body.files);
+        if (!promptText && files.length === 0) {
+            return res.status(400).json({ error: 'Nothing to save.' });
+        }
+        const limits = validateComboLimits({ promptText, files });
+        if (!limits.ok) return res.status(400).json({ error: limits.error });
+        const userId = req.session.userId;
+        if (!userId) return res.status(401).json({ error: 'Not authenticated' });
+        const saved = await upsertGenerationPrompt({
+            courseId: req.courseId,
+            userId,
+            promptText,
+            files,
+            pin: true
+        });
+        res.json({ id: saved.id, contentHash: saved.contentHash, pinned: true });
+    } catch (err) {
+        console.error('Prompt save error:', err);
+        res.status(500).json({ error: err.message || 'Save failed' });
+    }
+});
+
+router.get('/courses/:courseId/prompts', requireCourseOwner, async (req, res) => {
+    try {
+        const rows = await all(
+            `SELECT id, prompt_text, last_used_at, created_at
+             FROM generation_prompts
+             WHERE course_id = ? AND pinned = 1
+             ORDER BY last_used_at DESC
+             LIMIT 50`,
+            [req.courseId]
+        );
+        const result = [];
+        for (const row of rows) {
+            const files = await all(
+                'SELECT id, original_name, word_count, byte_size FROM generation_prompt_files WHERE prompt_id = ?',
+                [row.id]
+            );
+            const preview = (row.prompt_text || '').slice(0, 80);
+            result.push({
+                id: row.id,
+                promptPreview: preview + ((row.prompt_text || '').length > 80 ? '…' : ''),
+                promptText: row.prompt_text || '',
+                fileNames: files.map((f) => f.original_name),
+                lastUsedAt: row.last_used_at,
+                createdAt: row.created_at
+            });
+        }
+        res.json(result);
+    } catch (err) {
+        console.error('Prompt list error:', err);
+        res.status(500).json({ error: err.message || 'List failed' });
+    }
+});
+
+router.post('/courses/:courseId/prompts/improve', requireCourseOwner, questionGenerateLimiter, async (req, res) => {
+    try {
+        const promptText = String((req.body && req.body.promptText) || '').trim();
+        const hasFiles = !!(req.body && req.body.hasFiles);
+        if (!promptText) return res.status(400).json({ error: 'Prompt text is required.' });
+        const improved = await improvePromptText(promptText, { hasFiles });
+        res.json({ promptText: improved });
+    } catch (err) {
+        console.error('Prompt improve error:', err);
+        res.status(500).json({ error: err.message || 'Improve failed' });
+    }
+});
+
+router.get('/courses/:courseId/prompts/:promptId', requireCourseOwner, async (req, res) => {
+    try {
+        const promptId = parseInt(req.params.promptId, 10);
+        if (!promptId) return res.status(400).json({ error: 'Invalid prompt id' });
+        const row = await get(
+            'SELECT id, prompt_text, pinned FROM generation_prompts WHERE id = ? AND course_id = ?',
+            [promptId, req.courseId]
+        );
+        if (!row) return res.status(404).json({ error: 'Prompt not found' });
+        await touchPrompt(promptId);
+        const files = await all(
+            `SELECT original_name AS originalName, stored_name AS storedName, mime_type AS mimeType,
+                    byte_size AS byteSize, word_count AS wordCount, content_hash AS contentHash
+             FROM generation_prompt_files WHERE prompt_id = ?`,
+            [promptId]
+        );
+        res.json({
+            id: row.id,
+            promptText: row.prompt_text || '',
+            pinned: !!row.pinned,
+            files
+        });
+    } catch (err) {
+        console.error('Prompt load error:', err);
+        res.status(500).json({ error: err.message || 'Load failed' });
+    }
 });
 
 router.get('/courses/:courseId/generator/tasks', requireCourseOwner, async (req, res) => {
@@ -2038,8 +2273,28 @@ router.post('/courses/:courseId/questions/generate', requireCourseOwner, questio
     const goodExamples = parsedExamples.filter(r => r.quality === 'good');
     const badExamples = parsedExamples.filter(r => r.quality === 'bad');
     try {
+        const promptText = normalizePromptText(
+            (req.body && (req.body.promptText != null
+                ? req.body.promptText
+                : req.body.additionalContext)) || ''
+        );
+        const files = normalizePromptFilesFromBody(req.body && req.body.files);
+        const limits = validateComboLimits({ promptText, files });
+        if (!limits.ok) return res.status(400).json({ error: limits.error });
+
+        const userId = req.session.userId;
+        if (userId && (promptText || files.length)) {
+            await upsertGenerationPrompt({
+                courseId: req.courseId,
+                userId,
+                promptText,
+                files,
+                pin: false
+            });
+        }
+
         const generateQuestions = require('../lib/question-generator').generateQuestions;
-        const additionalContext = (req.body && req.body.additionalContext && String(req.body.additionalContext).trim()) || undefined;
+        const additionalContext = buildAdditionalContext(promptText, files);
         const questions = await generateQuestions({
             task: { name: task.name, target: task.target, description: task.description },
             goodExamples,
@@ -2104,7 +2359,7 @@ router.get('/courses/:courseId/quizzes/:qid/export', requireCourseOwner, async (
     const quiz = await get('SELECT id, name FROM quizzes WHERE id = ? AND course_id = ?', [quizId, req.courseId]);
     if (!quiz) return res.redirect('/courses/' + req.courseId + '/quizzes');
     const { resolveQuizToQuestions } = require('../lib/quiz-resolve');
-    const questions = await resolveQuizToQuestions(req.courseId, quizId);
+    const questions = (await resolveQuizToQuestions(req.courseId, quizId)).map(stripQuestionMarkdown);
     if (!questions.length) {
         return res.redirect('/courses/' + req.courseId + '/quizzes/' + quizId + '/edit');
     }
@@ -2121,7 +2376,7 @@ router.get('/courses/:courseId/quizzes/:qid/export-kahoot', requireCourseOwner, 
     const quiz = await get('SELECT id, name FROM quizzes WHERE id = ? AND course_id = ?', [quizId, req.courseId]);
     if (!quiz) return res.redirect('/courses/' + req.courseId + '/quizzes');
     const { resolveQuizToQuestions } = require('../lib/quiz-resolve');
-    const questions = await resolveQuizToQuestions(req.courseId, quizId);
+    const questions = (await resolveQuizToQuestions(req.courseId, quizId)).map(stripQuestionMarkdown);
     if (!questions.length) {
         return res.redirect('/courses/' + req.courseId + '/quizzes/' + quizId + '/edit');
     }
@@ -2166,7 +2421,7 @@ router.get('/courses/:courseId/quizzes/:qid/export-gimkit', requireCourseOwner, 
     const quiz = await get('SELECT id, name FROM quizzes WHERE id = ? AND course_id = ?', [quizId, req.courseId]);
     if (!quiz) return res.redirect('/courses/' + req.courseId + '/quizzes');
     const { resolveQuizToQuestions } = require('../lib/quiz-resolve');
-    const questions = await resolveQuizToQuestions(req.courseId, quizId);
+    const questions = (await resolveQuizToQuestions(req.courseId, quizId)).map(stripQuestionMarkdown);
     if (!questions.length) {
         return res.redirect('/courses/' + req.courseId + '/quizzes/' + quizId + '/edit');
     }
@@ -2204,7 +2459,7 @@ router.get('/courses/:courseId/quizzes/:qid/export-blooket', requireCourseOwner,
     const quiz = await get('SELECT id, name FROM quizzes WHERE id = ? AND course_id = ?', [quizId, req.courseId]);
     if (!quiz) return res.redirect('/courses/' + req.courseId + '/quizzes');
     const { resolveQuizToQuestions } = require('../lib/quiz-resolve');
-    const questions = await resolveQuizToQuestions(req.courseId, quizId);
+    const questions = (await resolveQuizToQuestions(req.courseId, quizId)).map(stripQuestionMarkdown);
     if (!questions.length) {
         return res.redirect('/courses/' + req.courseId + '/quizzes/' + quizId + '/edit');
     }
@@ -2334,10 +2589,11 @@ router.get('/classes', requireLogin, async (req, res) => {
     try {
         await syncClassesForUser(userId, formbarId);
         const rows = await all(
-            `SELECT c.id, c.name, c.sort_order, c.formbar_class_id, cm.role
+            `SELECT c.id, c.name, c.sort_order, c.formbar_class_id, c.focused_course_id, cm.role, cm.is_active
              FROM classes c
              JOIN class_members cm ON cm.class_id = c.id
              WHERE cm.user_id = ?
+               AND (cm.is_active = 1 OR cm.role = 'teacher')
              ORDER BY c.sort_order, c.name`,
             [userId]
         );
@@ -2379,7 +2635,7 @@ router.get('/classes', requireLogin, async (req, res) => {
             const memberRows = await all(
                 `SELECT class_id, COUNT(*) as studentCount
                  FROM class_members
-                 WHERE class_id IN (${placeholders}) AND role = 'student'
+                 WHERE class_id IN (${placeholders}) AND role = 'student' AND is_active = 1
                  GROUP BY class_id`,
                 classIds
             );
@@ -2421,13 +2677,22 @@ router.get('/classes', requireLogin, async (req, res) => {
             }
         }
 
-        const enriched = rows.map(r => ({
-            ...r,
-            courses: coursesByClass[r.id] || [],
-            quizzes: quizzesByClass[r.id] || [],
-            studentCount: studentCounts[r.id] || 0,
-            studentAssignedQuizzes: studentAssignedByClass[r.id] || []
-        }));
+        const enriched = rows.map(r => {
+            const classCourses = coursesByClass[r.id] || [];
+            const focusedCourse = r.focused_course_id != null
+                ? classCourses.find(co => Number(co.id) === Number(r.focused_course_id)) || null
+                : null;
+            return {
+                ...r,
+                isActive: r.is_active !== 0,
+                courses: classCourses,
+                focusedCourse,
+                focused_course_id: focusedCourse ? focusedCourse.id : null,
+                quizzes: quizzesByClass[r.id] || [],
+                studentCount: studentCounts[r.id] || 0,
+                studentAssignedQuizzes: studentAssignedByClass[r.id] || []
+            };
+        });
 
         const classesTeach = enriched.filter(r => r.role === 'teacher');
         const classesStudent = enriched.filter(r => r.role !== 'teacher');
@@ -2457,7 +2722,7 @@ async function requireClassMember(req, res, next) {
     const classId = parseInt(req.params.classId);
     const userId = req.session.userId;
     const row = await get(
-        'SELECT class_id FROM class_members WHERE class_id = ? AND user_id = ?',
+        "SELECT class_id FROM class_members WHERE class_id = ? AND user_id = ? AND (is_active = 1 OR role = 'teacher')",
         [classId, userId]
     );
     if (!row) return res.redirect('/classes');
@@ -2469,6 +2734,16 @@ router.get('/classes/:classId', requireLogin, requireClassTeacher, async (req, r
     const userId = req.session.userId;
     const classItem = await get('SELECT id, name, formbar_class_id FROM classes WHERE id = ?', [classId]);
     if (!classItem) return res.redirect('/classes');
+
+    const teacherMembership = await get(
+        "SELECT is_active FROM class_members WHERE class_id = ? AND user_id = ? AND role = 'teacher'",
+        [classId, userId]
+    );
+    const isArchivedClass = teacherMembership ? teacherMembership.is_active === 0 : false;
+
+    if (classItem.formbar_class_id) {
+        await syncClassStudents(classId, classItem.formbar_class_id);
+    }
 
     const courses = await all(
         'SELECT id, name FROM courses WHERE owner_id = ? ORDER BY sort_order, id',
@@ -2500,11 +2775,11 @@ router.get('/classes/:classId', requireLogin, requireClassTeacher, async (req, r
 
     // Build per-student mastery overview for this class across all assigned courses
     const students = await all(
-        `SELECT u.id, u.username, u.formbar_id
+        `SELECT u.id, u.username, u.formbar_id, cm.is_active
          FROM class_members cm
          JOIN users u ON u.id = cm.user_id
          WHERE cm.class_id = ? AND cm.role = 'student'
-         ORDER BY u.username COLLATE NOCASE`,
+         ORDER BY cm.is_active DESC, u.username COLLATE NOCASE`,
         [classId]
     );
 
@@ -2627,7 +2902,8 @@ router.get('/classes/:classId', requireLogin, requireClassTeacher, async (req, r
                 name: st.username,
                 overallMastery: overall,
                 courses: coursesForStudent,
-                formbarId: st.formbar_id
+                formbarId: st.formbar_id,
+                isActive: st.is_active !== 0
             };
         });
     } else {
@@ -2636,13 +2912,15 @@ router.get('/classes/:classId', requireLogin, requireClassTeacher, async (req, r
             name: st.username,
             overallMastery: 0,
             courses: [],
-            formbarId: st.formbar_id
+            formbarId: st.formbar_id,
+            isActive: st.is_active !== 0
         }));
     }
 
     res.render('classes/manage', {
         user: req.session.user,
         classItem,
+        isArchivedClass,
         courses,
         assignedCourseIds,
         masteryIntensityByCourse,
@@ -2678,28 +2956,52 @@ router.post('/classes/:classId/courses', requireLogin, requireClassTeacher, asyn
         );
     } else if (action === 'unassign') {
         // When a course is removed from a class, clear any mastery
-        // for students in that class for that course.
+        // for members in that class for that course.
         try {
-            const studentRows = await all(
-                'SELECT user_id FROM class_members WHERE class_id = ? AND role = ?',
-                [classId, 'student']
+            const memberRows = await all(
+                'SELECT user_id FROM class_members WHERE class_id = ?',
+                [classId]
             );
-            const studentIds = (studentRows || []).map(r => r.user_id);
-            if (studentIds.length) {
-                const placeholders = studentIds.map(() => '?').join(',');
+            const memberIds = (memberRows || []).map(r => r.user_id);
+            if (memberIds.length) {
+                const placeholders = memberIds.map(() => '?').join(',');
                 await run(
                     `DELETE FROM task_mastery
                      WHERE course_id = ?
                        AND user_id IN (${placeholders})`,
-                    [courseId, ...studentIds]
+                    [courseId, ...memberIds]
                 );
             }
         } catch (err) {
             console.error('Error cleaning up task_mastery when unassigning course', { classId, courseId, err: err.message });
         }
         await run('DELETE FROM class_courses WHERE class_id = ? AND course_id = ?', [classId, courseId]);
+        await run('UPDATE classes SET focused_course_id = NULL WHERE id = ? AND focused_course_id = ?', [classId, courseId]);
     }
     res.redirect('/classes/' + classId);
+});
+
+router.post('/classes/:classId/focused-course', requireLogin, requireClassTeacher, async (req, res) => {
+    const classId = parseInt(req.params.classId, 10);
+    const rawCourseId = req.body && req.body.focused_course_id;
+    const isClear = rawCourseId == null || String(rawCourseId).trim() === '';
+
+    if (isClear) {
+        await run('UPDATE classes SET focused_course_id = NULL WHERE id = ?', [classId]);
+    } else {
+        const courseId = parseInt(rawCourseId, 10);
+        if (Number.isFinite(courseId) && courseId > 0) {
+            const assigned = await get(
+                'SELECT course_id FROM class_courses WHERE class_id = ? AND course_id = ?',
+                [classId, courseId]
+            );
+            if (assigned) {
+                await run('UPDATE classes SET focused_course_id = ? WHERE id = ?', [courseId, classId]);
+            }
+        }
+    }
+
+    res.redirect('/classes#class-' + classId);
 });
 
 router.post('/classes/:classId/quizzes', requireLogin, requireClassTeacher, async (req, res) => {
