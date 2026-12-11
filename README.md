@@ -59,11 +59,13 @@
    - Create/update `.env` with at least:
      - `PORT=3000`
      - `SESSION_SECRET=...`
-     - `AUTH_URL=...`
+     - `FORMBAR_CLIENT_URL=https://formbeta.yorktechapps.com` (OAuth host; `AUTH_URL` still accepted as alias)
+     - `FORMBAR_API_URL=https://formbarapi.yorktechapps.com` (REST `/api/v1` + Socket.IO)
      - `THIS_URL=http://localhost:3000` (base URL, no `/login` suffix needed)
-     - `API_KEY=...`
+     - `API_KEY=...` (Formbar user API key; Manager recommended for class/poll admin)
      - `DATABASE_FILE=./db/app.db`
      - `OPENAI_API_KEY=...` (required for question generation)
+
 3. **Initialize/migrate database**
    - `npm run init-db`
    - `npm run migrate`
@@ -71,4 +73,8 @@
    - `npm start`
 5. **Open in browser**
    - `http://localhost:3000`
+
+### Formbar RC notes
+
+Formbar RC splits the web client and API. QuizBank redirects login to the **client** (`/oauth?redirectURL=...`), then verifies the returned token with `GET /api/v1/user/me` on the **API** using `Authorization: Bearer`. Server-side class sync, polls, and API-key auth use `API_KEY` against `FORMBAR_API_URL` (`/api/v1`), including `X-Anonymous-Client-Id` with a single retry on HTTP 428.
 

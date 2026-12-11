@@ -4,7 +4,7 @@ QuizBank is a classroom tool for storing questions, organizing them into courses
 
 Teachers use it to build question banks, generate new questions, make quizzes, and assign work to classes. Students use it to take assigned quizzes, run practice tests, and see how they are doing on each task.
 
-You sign in with your **Formbar** account. QuizBank uses the same login and the same classes you already have in Formbar.
+You sign in with your **Formbar** account (Formbar RC OAuth). QuizBank uses the same login and the same classes you already have in Formbar.
 
 For developers who want to pull questions into another page or program, see the [API guide](api.md).
 

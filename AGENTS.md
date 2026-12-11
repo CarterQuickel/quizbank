@@ -30,7 +30,8 @@ app.js                    # Express entrypoint, Formbar OAuth /login, session & 
 lib/
   config.js               # Centralized env-backed configuration (rate limits, mastery windows, test counts, AI models, upload limits)
   db.js                   # SQLite connection (db/database.db) + Promise helpers: run, get, all
-  formbar-auth.js         # Formbar API key verification (/api/me with /user/me fallback), findOrCreateLocalUser, apiAuthentication, getAuthenticatedUserId
+  formbar-http.js         # Formbar RC client/API URLs, X-Anonymous-Client-Id + 428 retry, formbarFetch/formbarAxios
+  formbar-auth.js         # Formbar API key + OAuth token verification (/api/v1/user/me), findOrCreateLocalUser, apiAuthentication, getAuthenticatedUserId
   formbar-classes.js      # Fetch/sync Formbar classes (updating names & soft-archiving via class_members.is_active), class rosters (syncClassStudents), users (fetchFormbarUser), and active class (fetchActiveClassForUser)
   formbar-polls.js        # Push random/selected questions as live Formbar polls
   mastery-service.js      # Third-party mastery scope resolution, external attempt creation, and one-time grading with task_mastery updates
@@ -84,12 +85,13 @@ README.md                 # Brief user, API, and setup guide
 ## 4. Capabilities & Key Invariants
 
 ### Authentication & Authorization
-- **Web UI**: Formbar OAuth via `GET /login` decodes the JWT token, upserts the user in `users` (matching `formbar_id` or `username`), and stores `req.session.token`, `req.session.user`, and `req.session.userId`.
+- **Formbar RC hosts**: OAuth uses `FORMBAR_CLIENT_URL` (alias `AUTH_URL`); REST/Socket.IO use `FORMBAR_API_URL` under `/api/v1`. Defaults: `https://formbeta.yorktechapps.com` and `https://formbarapi.yorktechapps.com`. Shared helpers live in `lib/formbar-http.js` (including `X-Anonymous-Client-Id` and one retry on HTTP 428).
+- **Web UI**: Formbar OAuth via `GET /login` redirects to `${FORMBAR_CLIENT_URL}/oauth?redirectURL=...`, verifies `?token=` with Bearer `GET /api/v1/user/me`, upserts the user in `users` (matching `formbar_id` or `username`), and stores `req.session.token`, `req.session.formbarToken`, `req.session.user`, and `req.session.userId`.
 - **Teacher role**: `res.locals.isTeacher` is `true` when `req.session.token.permissions >= 4`.
 - **Route guards**:
   - `app.js` mounts `/api` and `routes/progress.js` before `isAuthenticated`, and mounts `routes/teacher.js` behind `isAuthenticated`.
   - Teacher/owner routes enforce `requireTeacher`, `requireCourseOwner`, `requireClassTeacher`, or `requireClassMember`.
-- **API auth** (`lib/formbar-auth.js`): Accepts either an active session or a Formbar API key via `API`, `X-API-Key`, `Authorization: Bearer`, or `?api_key=`. Keys are validated against `${AUTH_URL}/api/me` (with `/user/me` fallback) and auto-linked/created in `users` by `formbar_id` via `findOrCreateLocalUser`. Acting on behalf of another student (`student=FORMBAR_ID`) on mastery endpoints requires a Teacher (`permissions >= 4`) or Manager (`permissions >= 5`) account.
+- **API auth** (`lib/formbar-auth.js`): Accepts either an active session or a Formbar API key via `API`, `X-API-Key`, `Authorization: Bearer`, or `?api_key=`. Keys are validated against `${FORMBAR_API_URL}/api/v1/user/me` (with `/me` fallback) and auto-linked/created in `users` by `formbar_id` via `findOrCreateLocalUser`. Acting on behalf of another student (`student=FORMBAR_ID`) on mastery endpoints requires a Teacher (`permissions >= 4`) or Manager (`permissions >= 5`) account.
 - **Public vs. private API**: `GET /api/course` returns only `is_public = 1`. Owner CRUD/reorder endpoints live under `/api/courses/...` (plural) and require course ownership.
 
 ### Data Model & Question Quality
