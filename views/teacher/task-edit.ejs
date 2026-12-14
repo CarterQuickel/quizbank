@@ -1,34 +1,49 @@
 <%- include('../partials/teacher-header', { title: task.name + ' - ' + course.name, user, course }) %>
-<h1>
-    Task <%= (typeof task.task_number === 'number' && task.task_number > 0)
-        ? task.task_number
-        : (task.sort_order != null ? task.sort_order : 0) + 1 %>: <%= task.name %>
-    <button
-        type="button"
-        class="btn btn-small copy-id-btn"
-        data-copy-text="/api/task/<%= task.id %>"
-        aria-label="Copy task API call to clipboard"
-        title="Copy task API call to clipboard"
-    >
-        ⧉
-    </button>
-</h1>
-<form method="post" action="/courses/<%= course.id %>/tasks/<%= task.id %>">
-    <label>Task # <input type="number" name="task_number" min="1" value="<%= (typeof task.task_number === 'number' && task.task_number > 0) ? task.task_number : (task.sort_order != null ? task.sort_order : 0) + 1 %>" required /></label>
-    <label>Name <input type="text" name="name" value="<%= task.name %>" required /></label>
-    <label>Target <textarea name="target" class="textarea-target"><%= task.target || '' %></textarea></label>
-    <label>Description <textarea name="description" rows="3" class="textarea-target"><%= task.description || '' %></textarea></label>
-    <div class="actions"><button type="submit" class="btn">Save task</button></div>
-</form>
+<% const taskNumber = (typeof task.task_number === 'number' && task.task_number > 0) ? task.task_number : (task.sort_order != null ? task.sort_order : 0) + 1; %>
+<header class="page-hero">
+    <div>
+        <p class="eyebrow"><%= course.name %> · Question bank</p>
+        <h1>Task <%= taskNumber %>: <%= task.name %></h1>
+        <p><%= questions.length %> question<%= questions.length === 1 ? '' : 's' %></p>
+    </div>
+    <div class="page-hero-actions">
+        <button type="button" class="btn copy-id-btn" data-copy-text="/api/task/<%= task.id %>" title="Copy task API call to clipboard">Copy API call</button>
+        <a href="/courses/<%= course.id %>/tasks/<%= task.id %>/questions/new" class="btn">Add question</a>
+        <a href="/courses/<%= course.id %>/questions" class="btn">✦ Generate with AI</a>
+    </div>
+</header>
 
-<h2>Questions</h2>
-<p><a href="/courses/<%= course.id %>/tasks/<%= task.id %>/questions/new" class="btn">Add question</a></p>
-<% if (questions.length === 0) { %>
-<p class="text-muted">No questions yet.</p>
-<% } else { %>
-<div class="question-accordion">
+<div class="layout">
+    <aside class="card side" style="max-width: 280px">
+        <label>Unit
+            <select id="bank-unit">
+                <option value="">All units</option>
+                <% bankUnits.forEach(function(u) { %><option value="<%= u.id %>"><%= u.name %></option><% }); %>
+            </select>
+        </label>
+        <% bankTasks.forEach(function(t) {
+            const pct = Math.round((t.mastery || 0) * 100);
+        %>
+            <a class="tile" href="/courses/<%= course.id %>/tasks/<%= t.id %>" data-units="<%= t.unitIds.join(' ') %>" <%- t.id === task.id ? 'aria-current="page"' : '' %>>
+                <span class="pie" style="--pct: <%= pct %>" role="img" aria-label="<%= pct %> percent class mastery"></span>
+                <span class="grow"><strong><%= (typeof t.task_number === 'number' && t.task_number > 0) ? t.task_number : (t.sort_order != null ? t.sort_order : 0) + 1 %>. <%= t.name %></strong><br>
+                <span class="text-muted"><%= t.question_count %> question<%= t.question_count === 1 ? '' : 's' %></span></span>
+            </a>
+        <% }); %>
+        <a href="/courses/<%= course.id %>/tasks" class="btn btn-ghost">Back to task list</a>
+    </aside>
+
+    <section class="stack main-col">
+        <div class="row">
+            <input type="search" id="bank-search" class="grow" placeholder="Search prompts in this task" aria-label="Search prompts in this task">
+            <button type="button" class="btn btn-ghost formbar-poll-btn" data-poll-url="/courses/<%= course.id %>/tasks/<%= task.id %>/formbar-poll" title="Create Formbar poll (random question)">Poll in Formbar</button>
+        </div>
+        <% if (questions.length === 0) { %>
+        <p class="card">No questions yet. Add one by hand or generate some with AI.</p>
+        <% } else { %>
+        <div class="question-accordion">
 <% questions.forEach(function(q, idx) { %>
-    <details class="question-details unit-details" id="question-<%= q.id %>">
+    <details class="question-details unit-details" id="question-<%= q.id %>" data-qid="<%= q.id %>" data-number="<%= idx + 1 %>" data-search="<%= q.prompt.toLowerCase() %>">
         <summary class="unit-summary">
             <button
                 type="button"
@@ -50,8 +65,10 @@
             >
                 ◎
             </button>
+            <span class="tile-badge" aria-hidden="true"><%= idx + 1 %></span>
             <span class="unit-name" data-markdown-src="<%= q.prompt %>" data-markdown-strip="50"><%= q.prompt.substring(0, 50) %><%= q.prompt.length > 50 ? '...' : '' %></span>
             <span class="unit-meta" data-markdown-src="<%= q.correct_index >= 0 && q.answers && q.answers[q.correct_index] ? q.answers[q.correct_index] : q.correct_answer %>" data-markdown-strip="40"><%= q.correct_index >= 0 && q.answers && q.answers[q.correct_index] ? q.answers[q.correct_index] : q.correct_answer %></span>
+            <span class="chip"><%= q.time || 30 %>s</span>
         </summary>
         <div class="unit-content">
             <form method="post" action="/courses/<%= course.id %>/tasks/<%= task.id %>/questions/<%= q.id %>" class="question-form-with-radios" data-question-id="<%= q.id %>">
@@ -77,6 +94,11 @@
                     <a href="/courses/<%= course.id %>/tasks/<%= task.id %>" class="btn btn-secondary">Cancel</a>
                 </div>
             </form>
+            <div class="row" style="margin: 0.5rem 0">
+                <button type="button" class="btn btn-ghost" data-quality="good">Mark good</button>
+                <button type="button" class="btn btn-ghost" data-quality="bad">Mark bad</button>
+                <span class="text-muted" data-quality-status aria-live="polite"></span>
+            </div>
             <form method="post"
                   action="/courses/<%= course.id %>/tasks/<%= task.id %>/questions/<%= q.id %>/delete"
                   style="display:inline;">
@@ -90,7 +112,31 @@
     </details>
 <% }); %>
 </div>
-<% } %>
+        <% } %>
+        <details class="card">
+            <summary><strong>Task details</strong></summary>
+            <form method="post" action="/courses/<%= course.id %>/tasks/<%= task.id %>">
+    <label>Task # <input type="number" name="task_number" min="1" value="<%= (typeof task.task_number === 'number' && task.task_number > 0) ? task.task_number : (task.sort_order != null ? task.sort_order : 0) + 1 %>" required /></label>
+    <label>Name <input type="text" name="name" value="<%= task.name %>" required /></label>
+    <label>Target <textarea name="target" class="textarea-target"><%= task.target || '' %></textarea></label>
+    <label>Description <textarea name="description" rows="3" class="textarea-target"><%= task.description || '' %></textarea></label>
+    <div class="actions"><button type="submit" class="btn">Save task</button></div>
+</form>
+        </details>
+    </section>
+
+    <aside class="ai-panel side" id="assist" data-base="/courses/<%= course.id %>/tasks/<%= task.id %>/questions">
+        <p class="ai-label" id="assist-title">AI assist</p>
+        <p class="ai-muted" id="assist-hint">Open a question to use these tools.</p>
+        <button type="button" class="btn" data-assist="improve" disabled>Improve wording</button>
+        <button type="button" class="btn btn-ghost" data-assist="distractors" disabled>Make new wrong answers</button>
+        <button type="button" class="btn btn-ghost" data-assist="variations" disabled>Write 3 variations</button>
+        <button type="button" class="btn btn-ghost" data-assist="check" disabled>Check for problems</button>
+        <div class="ai-busy" id="assist-busy" hidden></div>
+        <div class="stack" id="assist-results" aria-live="polite"></div>
+        <p class="ai-muted">You review every change before it is saved.</p>
+    </aside>
+</div>
 <script>
 (function() {
     var hash = window.location.hash;
@@ -180,5 +226,5 @@
     document.querySelectorAll('.question-form-with-radios').forEach(initForm);
 })();
 </script>
-<p><a href="/courses/<%= course.id %>/tasks" class="btn btn-secondary">Back to task list</a></p>
+<script src="/js/question-bank.js"></script>
 <%- include('../partials/footer') %>

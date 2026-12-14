@@ -200,3 +200,18 @@ Open the quiz in **Quizzes**, then choose QTI, Kahoot, Gimkit, or Blooket export
 - If a student is missing from a class, fix the roster in Formbar, then return to QuizBank.
 
 If you are building a web page or script that should pull questions automatically, continue with the [API guide](api.md).
+
+## Settings
+
+Select your picture beside the menu button (or **Settings** in the menu). Settings are saved to your account.
+
+- **Profile:** upload a PNG, JPG or WebP picture up to 2 MB, and set a display name.
+- **Appearance:** light, dark or match your device; accent colour; compact layout; reduce motion.
+- **Quizzes and study:** question timer, answering with the number keys, and the page you land on after signing in. The timer is a guide only; it does not submit or lock a question.
+- **AI preferences:** short or step-by-step explanations. Teachers can also choose 5, 10 or 20 questions per generation.
+
+## AI help on questions
+
+**Teachers:** open a task to see its question bank, then open a question. The **AI assist** panel can improve the wording, write new wrong answers, write three variations, or check for problems. Nothing changes until you press **Save** (or **Add to task** for a variation). You can also mark a question good or bad from the same screen.
+
+**Students:** on a results page, press **Explain** beside a missed question, or ask the AI coach a follow-up question. The coach is also on the mastery page.

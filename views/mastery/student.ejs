@@ -3,38 +3,42 @@
 %>
 <% const masteryName = (typeof masteryUser !== 'undefined' && masteryUser && masteryUser.username) ? masteryUser.username : 'Student'; %>
 <%- include('../partials/teacher-header', { title: masteryName + ' - Mastery - ' + safeCourseName, user, course, breadcrumb: safeCourseName + ' &rarr; Mastery' }) %>
-<h1><%= masteryName %>'s mastery for <%= safeCourseName %></h1>
+<header class="page-hero">
+    <div>
+        <p class="eyebrow">Mastery · <%= safeCourseName %></p>
+        <h1><%= masteryName %>'s mastery</h1>
+    </div>
+    <% if (isOwnMastery && typeof course !== 'undefined' && course && course.id) { %>
+    <div class="page-hero-actions">
+        <form method="post" action="/courses/<%= course.id %>/progress-test">
+            <button type="submit" class="btn">Start progress test</button>
+        </form>
+        <form method="post" action="/courses/<%= course.id %>/overall-test">
+            <button type="submit" class="btn">Overall knowledge test</button>
+        </form>
+    </div>
+    <% } %>
+</header>
 
-<%
-  var overallSum = 0;
-  var overallCount = 0;
-  if (units && units.length) {
-    units.forEach(function(u) {
-      (u.tasks || []).forEach(function(t) {
-        if (typeof t.mastery === 'number') {
-          overallSum += t.mastery;
-          overallCount += 1;
-        }
-      });
-    });
-  }
-  var overallPct = overallCount > 0 ? Math.round((overallSum / overallCount) * 100) : 0;
-%>
-
-<p>
-  Overall mastery:
-  <strong><%= overallPct %>%</strong>
-</p>
-
-<% if (isOwnMastery && typeof course !== 'undefined' && course && course.id) { %>
-<form method="post" action="/courses/<%= course.id %>/progress-test" style="display:inline;">
-    <button type="submit" class="btn">Start progress test</button>
-</form>
-<form method="post" action="/courses/<%= course.id %>/overall-test" style="display:inline; margin-left:0.5rem;">
-    <button type="submit" class="btn btn-secondary">Start overall knowledge test</button>
-</form>
-<a href="/courses/<%= course.id %>/mastery/coach" class="btn btn-secondary ai-coach-btn" style="margin-left:0.5rem;">Ask the AI Coach for next steps</a>
-<% } %>
+<div class="layout" style="margin-bottom: 1.25rem">
+    <section class="card side" style="max-width: 420px">
+        <%- include('../partials/mastery-ring', { summary }) %>
+        <% summary.units.forEach(function(u) { %>
+            <div>
+                <div class="row" style="justify-content: space-between"><strong><%= u.name %></strong><span class="text-muted"><%= u.pct %>%</span></div>
+                <div class="meter"><i style="width: <%= u.pct %>%"></i></div>
+            </div>
+        <% }); %>
+    </section>
+    <% if (isOwnMastery && typeof course !== 'undefined' && course && course.id) { %>
+    <section class="ai-panel main-col">
+        <p class="ai-label">AI coach</p>
+        <h2>What should I study next?</h2>
+        <p><a href="/courses/<%= course.id %>/mastery/coach" class="btn ai-coach-btn">Build my study plan</a></p>
+        <%- include('../partials/coach-ask', { askCourseId: course.id }) %>
+    </section>
+    <% } %>
+</div>
 
 <% if (!units || units.length === 0) { %>
 <p>No mastery data yet. Take some quizzes to start building mastery.</p>
@@ -76,5 +80,6 @@
 
 <p><a href="/classes" class="btn btn-secondary">Back to classes</a></p>
 
+<script src="/js/study-ai.js"></script>
 <%- include('../partials/footer') %>
 

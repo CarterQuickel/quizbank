@@ -1,0 +1,7 @@
+<div class="stack">
+    <form class="row" data-coach-ask data-attempt="<%= typeof askAttemptId !== 'undefined' && askAttemptId ? askAttemptId : '' %>" data-course="<%= typeof askCourseId !== 'undefined' && askCourseId ? askCourseId : '' %>">
+        <input type="text" name="message" class="grow" maxlength="500" placeholder="Ask the coach a follow-up" aria-label="Ask the coach a follow-up">
+        <button type="submit" class="btn">Ask</button>
+    </form>
+    <div class="ai-box ai-reply" data-coach-reply aria-live="polite" hidden></div>
+</div>

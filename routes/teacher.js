@@ -32,6 +32,9 @@ const {
     formatBytes
 } = require('../lib/prompt-context');
 const { improvePromptText } = require('../lib/prompt-improver');
+const { assistQuestion, ACTIONS: ASSIST_ACTIONS } = require('../lib/question-assist');
+const { getSettings } = require('../lib/user-settings');
+const { getTaskMastery, getCourseMastery, summarizeMastery } = require('../lib/study-insights');
 
 const router = express.Router();
 
@@ -1432,7 +1435,21 @@ router.get('/courses/:courseId/tasks/:tid', requireCourseOwner, async (req, res)
         [taskId]
     );
     const questionsParsed = questions.map(q => ({ ...q, answers: typeof q.answers === 'string' ? JSON.parse(q.answers) : q.answers }));
-    res.render('teacher/task-edit', { user: req.session.user, course: req.course, task, questions: questionsParsed });
+    const [bankTasks, bankUnits, unitLinks] = await Promise.all([
+        all(
+            `SELECT t.id, t.name, t.task_number, t.sort_order,
+                    (SELECT COUNT(*) FROM questions q WHERE q.task_id = t.id AND COALESCE(q.quality, '') != 'bad') AS question_count,
+                    (SELECT AVG(mastery) FROM task_mastery tm WHERE tm.task_id = t.id AND tm.course_id = t.course_id) AS mastery
+             FROM tasks t WHERE t.course_id = ? ORDER BY t.sort_order, t.id`,
+            [req.courseId]
+        ),
+        all('SELECT id, name FROM units WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]),
+        all('SELECT ut.unit_id, ut.task_id FROM unit_tasks ut JOIN units u ON u.id = ut.unit_id WHERE u.course_id = ?', [req.courseId])
+    ]);
+    bankTasks.forEach((t) => {
+        t.unitIds = unitLinks.filter((link) => link.task_id === t.id).map((link) => link.unit_id);
+    });
+    res.render('teacher/task-edit', { user: req.session.user, course: req.course, task, questions: questionsParsed, bankTasks, bankUnits });
 });
 
 router.post('/courses/:courseId/tasks/:tid', requireCourseOwner, async (req, res) => {
@@ -1564,6 +1581,39 @@ router.post('/courses/:courseId/tasks/:tid/questions/:qid', requireCourseOwner, 
     await run('UPDATE questions SET prompt = ?, correct_answer = ?, correct_index = ?, answers = ?, time = ? WHERE id = ?',
         [(prompt || '').trim(), (correctAnswer || '').trim(), idx, JSON.stringify(ans), time, questionId]);
     res.redirect('/courses/' + req.courseId + '/tasks/' + taskId + '#question-' + questionId);
+});
+
+router.post('/courses/:courseId/tasks/:tid/questions/:qid/assist', requireCourseOwner, questionGenerateLimiter, async (req, res) => {
+    const action = String((req.body && req.body.action) || '');
+    if (!Object.prototype.hasOwnProperty.call(ASSIST_ACTIONS, action)) {
+        return res.status(400).json({ error: 'Unknown action' });
+    }
+    try {
+        const row = await get(
+            `SELECT q.prompt, q.answers, q.correct_index, t.name, t.target
+             FROM questions q JOIN tasks t ON q.task_id = t.id
+             WHERE q.id = ? AND t.id = ? AND t.course_id = ? AND COALESCE(q.quality, '') != 'bad'`,
+            [parseInt(req.params.qid), parseInt(req.params.tid), req.courseId]
+        );
+        if (!row) return res.status(404).json({ error: 'Question not found' });
+        const question = { prompt: row.prompt, answers: JSON.parse(row.answers || '[]'), correct_index: row.correct_index };
+        res.json(await assistQuestion(action, question, { name: row.name, target: row.target }));
+    } catch (err) {
+        console.error('Question assist error:', err.message);
+        res.status(500).json({ error: err.message || 'AI assist failed' });
+    }
+});
+
+router.post('/courses/:courseId/tasks/:tid/questions/:qid/quality', requireCourseOwner, async (req, res) => {
+    const quality = String((req.body && req.body.quality) || '');
+    if (quality !== 'good' && quality !== 'bad') return res.status(400).json({ error: 'quality must be good or bad' });
+    const reason = quality === 'bad' ? String((req.body && req.body.reason) || '').trim().slice(0, 500) : '';
+    const result = await run(
+        'UPDATE questions SET quality = ?, quality_reason = ? WHERE id = ? AND task_id IN (SELECT id FROM tasks WHERE id = ? AND course_id = ?)',
+        [quality, reason || null, parseInt(req.params.qid), parseInt(req.params.tid), req.courseId]
+    );
+    if (!result.changes) return res.status(404).json({ error: 'Question not found' });
+    res.json({ ok: true });
 });
 
 router.post('/courses/:courseId/tasks/:tid/questions/:qid/delete', requireCourseOwner, async (req, res) => {
@@ -1763,6 +1813,7 @@ router.get('/courses/:courseId/mastery', requireLogin, async (req, res) => {
 
     res.render('mastery/student', {
         user: req.session.user,
+        summary: summarizeMastery(rows.map(r => ({ taskId: r.task_id, mastery: r.mastery, unitId: r.unit_id, unitName: r.unit_name }))),
         course,
         masteryUser: targetUser,
         isOwnMastery: !viewingAnotherStudent,
@@ -2069,11 +2120,12 @@ router.post('/courses/:courseId/vocab/:vid/delete', requireCourseOwner, async (r
 
 router.get('/courses/:courseId/questions', requireCourseOwner, async (req, res) => {
     const units = await all('SELECT id, name, sort_order FROM units WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
+    const settings = await getSettings(req.session.userId);
     res.render('teacher/question-generator', {
         user: req.session.user,
         course: req.course,
         units,
-        generatorRoundCount: config.questionGeneratorRoundCount,
+        generatorRoundCount: settings.generation_count || config.questionGeneratorRoundCount,
         promptLimits: {
             maxFileBytes: config.promptFileMaxBytes,
             maxTotalBytes: config.promptFilesTotalMaxBytes,
@@ -2300,7 +2352,7 @@ router.post('/courses/:courseId/questions/generate', requireCourseOwner, questio
             task: { name: task.name, target: task.target, description: task.description },
             goodExamples,
             badExamples,
-            count: config.questionGeneratorRoundCount,
+            count: (await getSettings(userId)).generation_count || config.questionGeneratorRoundCount,
             additionalContext
         });
         res.json(questions);
@@ -3084,7 +3136,8 @@ router.get('/classes/:classId/quizzes/:quizId/take/:index', requireLogin, requir
         question: q,
         index,
         total: questions.length,
-        questionDots
+        questionDots,
+        taskMastery: await getTaskMastery(userId, q.taskId)
     });
 });
 
@@ -3223,7 +3276,8 @@ router.get('/classes/:classId/quizzes/:quizId/results/:attemptId', requireLogin,
         attempt,
         answers,
         breakdown,
-        course
+        course,
+        summary: await getCourseMastery(userId, course.id)
     });
 });
 

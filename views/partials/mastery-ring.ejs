@@ -1,0 +1,8 @@
+<div class="ring" style="--done: <%= summary.mastered %>; --doing: <%= summary.learning %>" role="img" aria-label="<%= summary.mastered %> percent of tasks mastered, <%= summary.learning %> percent in progress">
+    <div><strong><%= summary.average %>%</strong><span class="text-muted">mastery</span></div>
+</div>
+<div class="row" style="justify-content: center">
+    <span class="chip">Mastered <%= summary.mastered %>%</span>
+    <span class="chip chip-warn">Learning <%= summary.learning %>%</span>
+    <span class="chip">Not started <%= summary.notStarted %>%</span>
+</div>

@@ -3,6 +3,6 @@
 <head>
     <%- include('head', { title: typeof title !== 'undefined' ? title : 'QuizBank' }) %>
 </head>
-<body>
+<body class="<%- include('body-class').trim() %>">
     <%- include('nav', { user: typeof user !== 'undefined' ? user : '', course: typeof course !== 'undefined' ? course : null }) %>
     <main class="page">

@@ -7,6 +7,7 @@ const {
     getCoachContext
 } = require('../lib/quiz-attempts');
 const { getImprovementPlan } = require('../lib/ai-coach');
+const { getTaskMastery, getCourseMastery } = require('../lib/study-insights');
 
 const router = express.Router();
 
@@ -54,7 +55,8 @@ router.get('/progress/:attemptId/take/:index', requireLogin, async (req, res) =>
         question: q,
         index,
         total: questions.length,
-        questionDots
+        questionDots,
+        taskMastery: await getTaskMastery(userId, q.taskId)
     });
 });
 
@@ -184,7 +186,8 @@ router.get('/progress/:attemptId/results', requireLogin, async (req, res) => {
         attempt,
         answers,
         breakdown,
-        course
+        course,
+        summary: course ? await getCourseMastery(userId, course.id) : null
     });
 });
 
@@ -234,7 +237,8 @@ router.get('/overall/:attemptId/take/:index', requireLogin, async (req, res) => 
         index,
         total: questions.length,
         questionDots,
-        attemptType: 'overall'
+        attemptType: 'overall',
+        taskMastery: await getTaskMastery(userId, q.taskId)
     });
 });
 

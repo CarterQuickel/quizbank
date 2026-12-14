@@ -16,6 +16,7 @@ const {
 } = require('./lib/formbar-http');
 const { verifyFormbarOAuthToken, findOrCreateLocalUser } = require('./lib/formbar-auth');
 const { isTeacherToken } = require('./lib/teacher-access');
+const { getSettings, DEFAULTS: DEFAULT_SETTINGS } = require('./lib/user-settings');
 
 //Constants
 const PORT = process.env.PORT || 3000;
@@ -177,6 +178,20 @@ app.use(async (req, res, next) => {
     }
 });
 
+// Per-user theme, profile picture and study preferences for every page.
+app.use(async (req, res, next) => {
+    res.locals.settings = DEFAULT_SETTINGS;
+    if (!req.session || !req.session.userId || req.method !== 'GET' || !req.accepts('html')) {
+        return next();
+    }
+    try {
+        res.locals.settings = await getSettings(req.session.userId);
+    } catch (err) {
+        console.error('Error loading user settings:', err.message);
+    }
+    next();
+});
+
 // Debug endpoint first - no auth, for testing
 app.get('/debug', async (req, res) => {
     let fetchResult = { status: null, ok: null, error: null };
@@ -204,6 +219,7 @@ const apiRouter = require('./routes/api');
 app.use('/api', apiRateLimiter, apiRouter);
 const progressRouter = require('./routes/progress');
 app.use(progressRouter);
+app.use(require('./routes/study-ai'));
 
 // Login/logout must be before isAuthenticated middleware to avoid redirect loops
 app.get('/login', async (req, res) => {
@@ -246,10 +262,14 @@ app.get('/login', async (req, res) => {
             }
 
             console.log('[DEBUG] User saved, session.userId=', req.session.userId);
+            const startPage = await getSettings(localUser.id)
+                .then((settings) => settings.start_page)
+                .catch(() => '/');
+
             req.session.save((err) => {
                 if (err) console.error('[DEBUG] Session save error:', err);
-                console.log('[DEBUG] Redirecting to / after login');
-                res.redirect('/');
+                console.log('[DEBUG] Redirecting after login');
+                res.redirect(startPage);
             });
         } catch (err) {
             console.error('[DEBUG] Formbar login error:', err.message);
@@ -417,6 +437,8 @@ app.get('/', async (req, res) => {
         res.status(500).send('Unable to load your dashboard.');
     }
 });
+
+app.use(isAuthenticated, require('./routes/settings'));
 
 const teacherRouter = require('./routes/teacher');
 app.use(isAuthenticated, teacherRouter);

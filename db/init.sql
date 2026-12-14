@@ -221,3 +221,21 @@ CREATE INDEX IF NOT EXISTS idx_generation_prompts_course ON generation_prompts(c
 CREATE INDEX IF NOT EXISTS idx_generation_prompts_last_used ON generation_prompts(last_used_at);
 CREATE INDEX IF NOT EXISTS idx_generation_prompt_files_prompt ON generation_prompt_files(prompt_id);
 CREATE INDEX IF NOT EXISTS idx_generation_prompt_files_hash ON generation_prompt_files(content_hash);
+
+CREATE TABLE IF NOT EXISTS user_settings (
+    user_id INTEGER PRIMARY KEY,
+    display_name TEXT NOT NULL DEFAULT '',
+    theme TEXT NOT NULL DEFAULT 'light',
+    accent TEXT NOT NULL DEFAULT 'green',
+    start_page TEXT NOT NULL DEFAULT '/',
+    explanation_style TEXT NOT NULL DEFAULT 'short',
+    generation_count INTEGER,
+    compact INTEGER NOT NULL DEFAULT 0,
+    reduce_motion INTEGER NOT NULL DEFAULT 0,
+    show_timer INTEGER NOT NULL DEFAULT 1,
+    keyboard_answers INTEGER NOT NULL DEFAULT 1,
+    avatar_data BLOB,
+    avatar_mime TEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

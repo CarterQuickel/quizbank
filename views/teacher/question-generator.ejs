@@ -1,83 +1,95 @@
-<%- include('../partials/teacher-header', { title: 'Question Generator - ' + course.name, user, course,
-    breadcrumb: '<a href="/courses/' + course.id + '">' + course.name + '</a> &rarr; Question generator' }) %>
+<%- include('../partials/teacher-header', { title: 'AI Question Studio - ' + course.name, user, course }) %>
 
-<p><a href="/courses#course-<%= course.id %>" class="btn btn-secondary">Back to courses</a></p>
+<header class="page-hero">
+    <div>
+        <p class="eyebrow"><%= course.name %></p>
+        <h1>AI Question Studio</h1>
+        <p>Choose a task, add context, review the drafts.</p>
+    </div>
+    <div class="page-hero-actions">
+        <a href="/courses/<%= course.id %>/tasks" class="btn">Question bank</a>
+        <a href="/courses#course-<%= course.id %>" class="btn">Back to courses</a>
+    </div>
+</header>
 
 <div id="question-generator-root" data-course-id="<%= course.id %>">
 
-    <section style="margin-top: 1rem; margin-bottom: 1.5rem;">
-        <h1>Question search</h1>
-        <p>Find existing questions in this course by text in the prompt.</p>
-        <div class="field-row" style="max-width: 36rem;">
-            <input type="text" id="question-search-input" placeholder="Search question prompts..."
-                style="flex:1; padding:0.5rem; border:1px solid #ccc; border-radius:4px;">
-            <button type="button" id="question-search-btn" class="btn" style="margin-left:0.5rem;">Search</button>
-        </div>
-        <div id="question-search-results" class="text-muted" style="margin-top: 1rem;"></div>
-    </section>
+    <ol class="row" style="list-style: none; padding: 0; margin: 0 0 1rem">
+        <li class="tile grow is-on" data-step="1" style="cursor: default; width: auto"><span class="tile-badge">1</span><strong>Target</strong></li>
+        <li class="tile grow" data-step="2" style="cursor: default; width: auto"><span class="tile-badge">2</span><strong>Context</strong></li>
+        <li class="tile grow" data-step="3" style="cursor: default; width: auto"><span class="tile-badge">3</span><strong>Review drafts</strong></li>
+    </ol>
 
-    <h1>Question Generator</h1>
-
-    <div class="generator-controls">
-        <label>Unit
-            <select id="unit-select">
-                <option value="">Select unit</option>
-                <option value="all">All units</option>
-                <% units.forEach(function(u) { %>
-                    <option value="<%= u.id %>">
-                        <%= u.name %>
-                    </option>
-                    <% }); %>
-            </select>
-        </label>
-        <div id="task-list-container" style="margin-top: 0.75rem;">
-            <label>Task</label>
-            <div id="task-list"></div>
-            <div id="task-details"
-                style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: #f5f5f5; border-radius: 4px; border: 1px solid #eee;">
-                <p style="margin: 0 0 0.35rem 0;"><strong>Learning target:</strong> <span id="task-details-target"
-                        class="text-muted"></span></p>
-                <p style="margin: 0 0 0.35rem 0;"><strong>Description:</strong> <span id="task-details-description"
-                        class="text-muted"></span></p>
-                <p style="margin: 0;"><strong>Good questions in this task:</strong> <span
-                        id="task-details-good-count">0</span></p>
-            </div>
-        </div>
-        <div style="margin-top: 1rem; max-width: 36rem;">
-            <label for="additional-context">Additional prompt context (optional)</label>
-            <textarea id="additional-context" rows="3"
-                placeholder="e.g. Focus on safety procedures only, avoid trick questions, use 9th-grade vocabulary…"
-                style="width: 100%; display: block; margin-top: 0.35rem; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;"></textarea>
-            <div style="margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
-                <button type="button" id="improve-prompt-btn" class="btn btn-secondary btn-small">Improve prompt</button>
-                <button type="button" id="save-prompt-btn" class="btn btn-secondary btn-small">Save</button>
-                <label class="btn btn-secondary btn-small" style="cursor: pointer; margin: 0;">
-                    Add file
-                    <input type="file" id="prompt-file-input" accept=".txt,.md,.csv,.pdf,.docx,text/plain"
-                        style="display: none;">
+    <div class="layout">
+        <div class="stack side generator-controls" style="flex: 1 1 340px; max-width: 460px">
+            <section class="card">
+                <h2>1. Target</h2>
+                <label>Unit
+                    <select id="unit-select">
+                        <option value="">Select unit</option>
+                        <option value="all">All units</option>
+                        <% units.forEach(function(u) { %>
+                            <option value="<%= u.id %>"><%= u.name %></option>
+                        <% }); %>
+                    </select>
                 </label>
-            </div>
-            <div id="prompt-files-list" style="margin-top: 0.5rem;"></div>
-            <p id="prompt-budget" class="text-muted" style="margin-top: 0.35rem; font-size: 0.9rem;"></p>
-            <div style="margin-top: 0.75rem;">
+                <div id="task-list-container">
+                    <label>Task</label>
+                    <div id="task-list" style="max-height: 16rem; overflow-y: auto"><p class="text-muted">Choose a unit first.</p></div>
+                    <div id="task-details" class="prompt-preview" style="display: none; max-width: none; margin-top: 0.75rem">
+                        <p><strong>Learning target:</strong> <span id="task-details-target" class="text-muted"></span></p>
+                        <p><strong>Description:</strong> <span id="task-details-description" class="text-muted"></span></p>
+                        <p><strong>Questions in this task:</strong> <span id="task-details-good-count">0</span></p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>2. Context</h2>
+                <label for="additional-context">Additional prompt context (optional)</label>
+                <textarea id="additional-context" rows="3" placeholder="e.g. Focus on safety procedures only, avoid trick questions, use 9th-grade vocabulary…"></textarea>
+                <div class="row">
+                    <button type="button" id="improve-prompt-btn" class="btn btn-ghost btn-small">Improve prompt</button>
+                    <button type="button" id="save-prompt-btn" class="btn btn-ghost btn-small">Save</button>
+                    <label class="btn btn-ghost btn-small" style="cursor: pointer; margin: 0">
+                        Add file
+                        <input type="file" id="prompt-file-input" accept=".txt,.md,.csv,.pdf,.docx,text/plain" style="display: none">
+                    </label>
+                </div>
+                <div id="prompt-files-list"></div>
+                <p id="prompt-budget" class="text-muted"></p>
                 <label for="saved-prompts-select">Saved prompts</label>
-                <div style="display: flex; gap: 0.5rem; margin-top: 0.35rem;">
-                    <select id="saved-prompts-select" style="flex: 1; padding: 0.4rem; border: 1px solid #ccc; border-radius: 4px;">
+                <div class="row">
+                    <select id="saved-prompts-select" class="grow">
                         <option value="">— Select a saved prompt —</option>
                     </select>
-                    <button type="button" id="load-prompt-btn" class="btn btn-secondary btn-small">Load</button>
+                    <button type="button" id="load-prompt-btn" class="btn btn-ghost btn-small">Load</button>
                 </div>
-            </div>
-            <p id="prompt-context-status" class="text-muted" style="margin-top: 0.35rem; display: none;"></p>
+                <p id="prompt-context-status" class="text-muted" style="display: none" role="status"></p>
+                <button type="button" id="generate-btn" class="btn" disabled>✦ Generate <%= generatorRoundCount || 10 %> questions</button>
+            </section>
         </div>
-        <p style="margin-top: 1rem;">
-            <button type="button" id="generate-btn" class="btn" disabled>Generate <%= generatorRoundCount || 10 %> questions</button>
-        </p>
+
+        <section class="ai-panel main-col" aria-label="Generated drafts">
+            <p class="ai-label" id="generator-state">Generator · waiting for a task</p>
+            <div id="generator-loading" style="display: none">
+                <div class="ai-busy"></div>
+                <p class="ai-muted">Reading the task and examples, then writing drafts. This can take a minute.</p>
+            </div>
+            <div id="generator-error" class="ai-box" style="display: none; color: #ffb4a9" role="alert"></div>
+            <div id="questions-container" class="stack"><p class="ai-muted">Drafts appear here for you to keep, edit or reject.</p></div>
+        </section>
     </div>
 
-    <div id="generator-loading" class="text-muted" style="display: none;">Generating...</div>
-    <div id="generator-error" class="text-muted" style="display: none; color: #c00;"></div>
-    <div id="questions-container" style="margin-top: 1.5rem;"></div>
+    <section class="card" style="margin-top: 1.25rem">
+        <h2>Question search</h2>
+        <p class="text-muted">Find existing questions in this course by text in the prompt.</p>
+        <div class="row">
+            <input type="text" id="question-search-input" class="grow" placeholder="Search question prompts..." aria-label="Search question prompts">
+            <button type="button" id="question-search-btn" class="btn">Search</button>
+        </div>
+        <div id="question-search-results" class="text-muted"></div>
+    </section>
 
     <script>
         (function () {
@@ -112,6 +124,17 @@
             var savedPromptsSelect = document.getElementById('saved-prompts-select');
             var loadPromptBtn = document.getElementById('load-prompt-btn');
             var promptContextStatus = document.getElementById('prompt-context-status');
+
+            var stateEl = document.getElementById('generator-state');
+
+            function setStep(n, state) {
+                document.querySelectorAll('[data-step]').forEach(function (el) {
+                    el.classList.toggle('is-on', Number(el.getAttribute('data-step')) === n);
+                });
+                if (state) stateEl.textContent = 'Generator · ' + state;
+            }
+
+            additionalContextEl.addEventListener('focus', function () { setStep(2); });
 
             var searchInput = document.getElementById('question-search-input');
             var searchBtn = document.getElementById('question-search-btn');
@@ -471,7 +494,7 @@
                         }
                         tasks.forEach(function (t) {
                             var label = document.createElement('label');
-                            label.style.display = 'block';
+                            label.className = 'tile';
                             label.style.marginBottom = '0.35rem';
                             var radio = document.createElement('input');
                             radio.type = 'radio';
@@ -480,6 +503,10 @@
                             radio.addEventListener('change', function () {
                                 selectedTaskId = parseInt(radio.value, 10);
                                 generateBtn.disabled = false;
+                                taskList.querySelectorAll('.tile').forEach(function (tile) {
+                                    tile.classList.toggle('is-on', tile.contains(radio));
+                                });
+                                setStep(2, 'ready');
                                 var selected = tasksCache.filter(function (x) { return x.id === selectedTaskId; })[0];
                                 showTaskDetails(selected);
                             });
@@ -498,6 +525,9 @@
                 if (!selectedTaskId) return;
                 loadingEl.style.display = 'block';
                 errorEl.style.display = 'none';
+                generateBtn.disabled = true;
+                var requestTaskId = selectedTaskId;
+                setStep(3, 'writing drafts');
                 questionsContainer.innerHTML = '';
                 var promptText = (additionalContextEl && additionalContextEl.value) ? additionalContextEl.value.trim() : '';
                 fetch('/courses/' + courseId + '/questions/generate', {
@@ -512,90 +542,131 @@
                 })
                     .then(function (r) {
                         loadingEl.style.display = 'none';
+                        generateBtn.disabled = false;
                         if (!r.ok) return r.json().then(function (e) { throw new Error(e.error || 'Generate failed'); });
                         return r.json();
                     })
                     .then(function (questions) {
                         if (!Array.isArray(questions) || questions.length === 0) {
                             showError('No questions returned.');
+                            setStep(2, 'no drafts');
                             return;
                         }
+                        setStep(3, questions.length + ' drafts ready to review');
                         questions.forEach(function (q, idx) {
-                            var card = document.createElement('div');
-                            card.className = 'generator-question-card';
-                            card.dataset.index = idx;
-                            card.style.border = '1px solid #ccc';
-                            card.style.borderRadius = '4px';
-                            card.style.padding = '1rem';
-                            card.style.marginBottom = '0.75rem';
-                            var prompt = document.createElement('p');
-                            prompt.innerHTML = '<strong>Prompt:</strong> ' + escapeHtml(q.prompt || '');
-                            card.appendChild(prompt);
-                            var answers = Array.isArray(q.answers) ? q.answers : [];
-                            if (answers.length) {
-                                var ansTitle = document.createElement('p');
-                                ansTitle.innerHTML = '<strong>Answers:</strong>';
-                                card.appendChild(ansTitle);
-                                var ansList = document.createElement('ul');
-                                answers.forEach(function (ans) {
-                                    var li = document.createElement('li');
-                                    li.innerHTML = escapeHtml(ans);
-                                    ansList.appendChild(li);
-                                });
-                                card.appendChild(ansList);
-                            }
-                            var correct = document.createElement('p');
-                            correct.innerHTML = '<strong>Correct:</strong> ' + escapeHtml(q.correct_answer || '') + ' (index ' + (q.correct_index != null ? q.correct_index : 0) + ')';
-                            card.appendChild(correct);
-                            var actions = document.createElement('p');
-                            actions.style.marginTop = '0.5rem';
-                            var goodBtn = document.createElement('button');
-                            goodBtn.type = 'button';
-                            goodBtn.className = 'btn btn-small';
-                            goodBtn.textContent = 'Good';
-                            goodBtn.addEventListener('click', function () { saveQuestion(card, q, 'good'); });
-                            var badBtn = document.createElement('button');
-                            badBtn.type = 'button';
-                            badBtn.className = 'btn btn-small btn-danger';
-                            badBtn.textContent = 'Bad';
-                            badBtn.style.marginLeft = '0.5rem';
-                            badBtn.addEventListener('click', function () {
-                                var existing = card.querySelector('textarea.bad-reason');
-                                if (!existing) {
-                                    var reasonLabel = document.createElement('label');
-                                    reasonLabel.style.display = 'block';
-                                    reasonLabel.style.marginTop = '0.5rem';
-                                    reasonLabel.textContent = 'Why is this question bad?';
-                                    var reasonBox = document.createElement('textarea');
-                                    reasonBox.className = 'bad-reason';
-                                    reasonBox.rows = 3;
-                                    reasonBox.style.width = '100%';
-                                    reasonBox.style.marginTop = '0.25rem';
-                                    reasonBox.style.border = '1px solid #ccc';
-                                    reasonBox.style.borderRadius = '4px';
-                                    reasonBox.style.padding = '0.4rem';
-                                    reasonLabel.appendChild(reasonBox);
-                                    card.appendChild(reasonLabel);
-                                    badBtn.textContent = 'Save as bad';
-                                    reasonBox.focus();
-                                    return;
-                                }
-                                var reasonText = existing.value || '';
-                                saveQuestion(card, q, 'bad', reasonText);
-                            });
-                            actions.appendChild(goodBtn);
-                            actions.appendChild(badBtn);
-                            card.appendChild(actions);
+                            var card = draftCard(q, idx, requestTaskId);
+                            card.hidden = true;
                             questionsContainer.appendChild(card);
+                            setTimeout(function () { card.hidden = false; }, idx * 120);
                         });
                     })
                     .catch(function (err) {
                         loadingEl.style.display = 'none';
+                        generateBtn.disabled = false;
+                        setStep(2, 'failed');
                         showError(err.message || 'Generate failed.');
                     });
             });
 
-            function saveQuestion(card, q, quality, badReason) {
+            function makeButton(text, ghost, onClick) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-small' + (ghost ? ' btn-ghost' : '');
+                button.textContent = text;
+                button.addEventListener('click', onClick);
+                return button;
+            }
+
+            function paintDraft(body, q) {
+                body.textContent = '';
+                var prompt = document.createElement('p');
+                prompt.innerHTML = '<strong>' + escapeHtml(q.prompt || '') + '</strong>';
+                body.appendChild(prompt);
+                (q.answers || []).forEach(function (ans, i) {
+                    var line = document.createElement('p');
+                    var correct = i === q.correct_index;
+                    line.className = correct ? '' : 'ai-muted';
+                    line.textContent = (correct ? '✓ ' : '○ ') + ans;
+                    body.appendChild(line);
+                });
+            }
+
+            function draftCard(q, idx, taskId) {
+                var card = document.createElement('article');
+                card.className = 'ai-box stack';
+                var number = document.createElement('p');
+                number.className = 'ai-label';
+                number.textContent = 'Draft ' + (idx + 1);
+                var body = document.createElement('div');
+                paintDraft(body, q);
+                var actions = document.createElement('div');
+                actions.className = 'row';
+                var status = document.createElement('p');
+                status.className = 'ai-muted';
+                var reason = null;
+
+                var edit = makeButton('Edit', true, function () {
+                    edit.hidden = true;
+                    body.textContent = '';
+                    var prompt = document.createElement('textarea');
+                    prompt.value = q.prompt || '';
+                    prompt.rows = 2;
+                    prompt.setAttribute('aria-label', 'Prompt');
+                    prompt.style.width = '100%';
+                    prompt.addEventListener('input', function () { q.prompt = prompt.value; });
+                    body.appendChild(prompt);
+                    (q.answers || []).forEach(function (ans, i) {
+                        var row = document.createElement('div');
+                        row.className = 'row';
+                        var radio = document.createElement('input');
+                        radio.type = 'radio';
+                        radio.name = 'draft-' + idx;
+                        radio.checked = i === q.correct_index;
+                        radio.setAttribute('aria-label', 'Answer ' + (i + 1) + ' is correct');
+                        var input = document.createElement('input');
+                        input.type = 'text';
+                        input.className = 'grow';
+                        input.value = ans;
+                        input.setAttribute('aria-label', 'Answer ' + (i + 1));
+                        radio.addEventListener('change', function () {
+                            q.correct_index = i;
+                            q.correct_answer = q.answers[i];
+                        });
+                        input.addEventListener('input', function () {
+                            q.answers[i] = input.value;
+                            if (q.correct_index === i) q.correct_answer = input.value;
+                        });
+                        row.appendChild(radio);
+                        row.appendChild(input);
+                        body.appendChild(row);
+                    });
+                });
+                var keep = makeButton('Keep', false, function () { saveQuestion(taskId, card, status, q, 'good'); });
+                var reject = makeButton('Reject', true, function () {
+                    if (!reason) {
+                        reason = document.createElement('textarea');
+                        reason.rows = 2;
+                        reason.placeholder = 'Why is this question bad?';
+                        reason.setAttribute('aria-label', 'Why is this question bad?');
+                        reason.style.width = '100%';
+                        card.insertBefore(reason, actions);
+                        reject.textContent = 'Save as bad';
+                        reason.focus();
+                        return;
+                    }
+                    saveQuestion(taskId, card, status, q, 'bad', reason.value);
+                });
+                actions.appendChild(keep);
+                actions.appendChild(edit);
+                actions.appendChild(reject);
+                card.appendChild(number);
+                card.appendChild(body);
+                card.appendChild(actions);
+                card.appendChild(status);
+                return card;
+            }
+
+            function saveQuestion(taskId, card, status, q, quality, badReason) {
                 var body = {
                     prompt: q.prompt || '',
                     correctAnswer: q.correct_answer || '',
@@ -606,7 +677,9 @@
                 if (quality === 'bad' && typeof badReason === 'string') {
                     body.badReason = badReason;
                 }
-                fetch('/courses/' + courseId + '/tasks/' + selectedTaskId + '/questions', {
+                var buttons = card.querySelectorAll('button');
+                buttons.forEach(function (button) { button.disabled = true; });
+                fetch('/courses/' + courseId + '/tasks/' + taskId + '/questions', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(body),
@@ -615,17 +688,15 @@
                     .then(function (r) {
                         if (!r.ok) return r.json().then(function (e) { throw new Error(e.error || 'Save failed'); });
                         card.style.opacity = '0.6';
-                        var statusP = card.querySelector('p:last-of-type');
-                        statusP.textContent = 'Saved as ' + quality + '.';
-                        var buttons = card.querySelectorAll('button');
-                        for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
-                        if (quality === 'good' && taskDetailsGoodCount) {
+                        status.textContent = quality === 'good' ? 'Kept in the question bank.' : 'Rejected. Future drafts will avoid it.';
+                        if (quality === 'good' && taskDetailsGoodCount && taskId === selectedTaskId) {
                             var n = parseInt(taskDetailsGoodCount.textContent, 10) || 0;
                             taskDetailsGoodCount.textContent = n + 1;
                         }
                     })
                     .catch(function (err) {
-                        alert(err.message || 'Save failed.');
+                        buttons.forEach(function (button) { button.disabled = false; });
+                        status.textContent = err.message || 'Save failed.';
                     });
             }
         })();

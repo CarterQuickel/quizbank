@@ -41,6 +41,9 @@ lib/
   prompt-file-text.js     # Plain text extraction from .txt, .md, .csv, .text, .pdf, .docx + word counting
   ai-coach.js             # OpenAI personalized study plan generator for mastery & test results
   progress-quiz.js        # Mastery-weighted question selection (pickProgressQuestions, pickProgressQuestionsForUnit) & overall test selection
+  user-settings.js        # Per-user theme, profile picture (DB blob), study and AI preferences (user_settings table)
+  study-insights.js       # Read-only task/course mastery summaries for quiz, results and mastery pages
+  question-assist.js      # OpenAI single-question editing tools, missed-answer explanations, coach follow-ups
   quiz-attempts.js        # Quiz/test attempt lifecycle, grading, and task_mastery updates (includes progress, overall, and external attempts)
   quiz-resolve.js         # Resolve quiz items into renderable/exportable questions
   question-time-limit.js  # Character-count time heuristic (15s / 30s / 60s)
@@ -51,6 +54,8 @@ lib/
 routes/
   api.js                  # Mounted at /api (with global apiRateLimiter): public read endpoints, mastery, generation, owner CRUD & reorder
   progress.js             # Student progress test (/progress/:attemptId/*) and overall test (/overall/:attemptId/*) flows + AI Coach
+  settings.js             # Mounted behind isAuthenticated: /settings and own-avatar /settings/avatar
+  study-ai.js             # POST /study/explain and /study/ask (login, ownership and rate limit enforced)
   teacher.js              # Mounted behind isAuthenticated: courses, tasks, units, vocab, questions, generator, prompts, quizzes, import/export, classes, mastery, Formbar polls
 db/
   init.sql                # Canonical SQLite schema (source of truth for fresh installs)
@@ -66,6 +71,9 @@ views/
   mastery/                # Student and teacher mastery dashboards
 public/
   css/site.css            # Global styles
+  css/theme.css           # Dashboard look site-wide, dark/accent/compact preferences, shared layout and AI panel classes (loaded after site.css)
+  js/question-bank.js     # Question bank filters, good/bad marking and AI assist panel
+  js/study-ai.js          # Explain and ask-the-coach controls
   js/dragorder.js         # Drag-and-drop reordering client script
   js/markdown.js          # Client-side markdown rendering
   upload_template.xlsx    # Blank Excel course import template
@@ -83,6 +91,11 @@ README.md                 # Brief user, API, and setup guide
 ```
 
 ## 4. Capabilities & Key Invariants
+
+### Look & Preferences
+- Pages include `partials/teacher-header`, which applies the user's theme classes (`partials/body-class`). Use the CSS variables in `theme.css` rather than hard-coded colours so dark mode and accents work.
+- A `main.page > h1` is styled as the page banner; use `.page-hero` when the banner needs a subtitle or actions.
+- `res.locals.settings` holds the signed-in user's preferences on HTML GET requests. AI output rendered by the new study and assist tools is inserted as text, never HTML.
 
 ### Authentication & Authorization
 - **Formbar RC hosts**: OAuth uses `FORMBAR_CLIENT_URL` (alias `AUTH_URL`); REST/Socket.IO use `FORMBAR_API_URL` under `/api/v1`. Defaults: `https://formbeta.yorktechapps.com` and `https://formbarapi.yorktechapps.com`. Shared helpers live in `lib/formbar-http.js` (including `X-Anonymous-Client-Id` and one retry on HTTP 428).

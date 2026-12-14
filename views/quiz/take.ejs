@@ -1,71 +1,105 @@
+<% const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz'; %>
+<%- include('../partials/teacher-header', { title: 'Take Quiz - ' + safeQuizName, user, course: null }) %>
 <%
-  const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz';
-  let breadcrumb;
-  if (typeof classItem !== 'undefined' && classItem && classItem.id) {
-    breadcrumb = '<a href="/classes">Classes</a> &rarr; <a href="/classes/' + classItem.id + '">' + classItem.name + '</a> &rarr; ' + safeQuizName + ' &rarr; Question ' + index + ' of ' + total;
-  } else {
-    breadcrumb = safeQuizName + ' &rarr; Question ' + index + ' of ' + total;
-  }
+  const isClassQuiz = typeof classItem !== 'undefined' && classItem && classItem.id && attempt && attempt.quiz_id;
+  const isOverall = typeof attemptType !== 'undefined' && attemptType === 'overall';
+  const base = isClassQuiz ? '/classes/' + classItem.id + '/quizzes/' + attempt.quiz_id
+      : (isOverall ? '/overall/' : '/progress/') + attempt.id;
+  const questionSeconds = question.time || 30;
 %>
-<%- include('../partials/teacher-header', { title: 'Take Quiz - ' + safeQuizName, user, course: null, breadcrumb }) %>
-<h1><%= safeQuizName %></h1>
-<% if (typeof classItem !== 'undefined' && classItem && classItem.name) { %>
-  <p>Class: <strong><%= classItem.name %></strong></p>
-<% } %>
-<p>Question <strong><%= index %></strong> of <strong><%= total %></strong></p>
+<header class="page-hero">
+    <div>
+        <p class="eyebrow"><%= safeQuizName %><% if (typeof classItem !== 'undefined' && classItem && classItem.name) { %> · <%= classItem.name %><% } %></p>
+        <h1>Question <%= index %> of <%= total %></h1>
+    </div>
+    <% if (settings.show_timer) { %>
+        <p style="font: 700 1.6rem ui-monospace, Consolas, monospace" role="timer" data-timer data-seconds="<%= questionSeconds %>" data-key="qt-<%= attempt.id %>-<%= question.answerRowId %>"></p>
+    <% } %>
+</header>
 
 <% if (typeof questionDots !== 'undefined' && questionDots && questionDots.length) { %>
-<p>
-    <% questionDots.forEach(function(dot) { 
-        var isCurrent = dot.index === index;
-        var isAnswered = dot.answered;
-        var emoji = isCurrent ? '🟢' : (isAnswered ? '🔵' : '🔴');
-        var href;
-        if (typeof classItem !== 'undefined' && classItem && classItem.id && attempt && attempt.quiz_id) {
-            href = '/classes/' + classItem.id + '/quizzes/' + attempt.quiz_id + '/take/' + dot.index + '?attemptId=' + attempt.id;
-        } else if (typeof attemptType !== 'undefined' && attemptType === 'overall' && attempt && attempt.id) {
-            href = '/overall/' + attempt.id + '/take/' + dot.index;
-        } else if (attempt && attempt.id) {
-            href = '/progress/' + attempt.id + '/take/' + dot.index;
-        } else {
-            href = '#';
-        }
+<nav class="row" aria-label="Questions" style="margin-bottom: 1rem">
+    <% questionDots.forEach(function(dot) {
+        const current = dot.index === index;
+        const href = isClassQuiz ? base + '/take/' + dot.index + '?attemptId=' + attempt.id : base + '/take/' + dot.index;
     %>
-        <a href="<%= href %>" style="text-decoration:none; font-size:1.2em;" title="Question <%= dot.index %>"><%= emoji %></a>
+        <a href="<%= href %>" class="btn <%= dot.answered && !current ? '' : 'btn-ghost' %>" style="min-width: 2.75rem; text-align: center; <%= current ? 'outline: 3px solid var(--color-bright)' : '' %>"
+           <%- current ? 'aria-current="page"' : '' %> aria-label="Question <%= dot.index %>, <%= current ? 'current' : (dot.answered ? 'answered' : 'not answered') %>"><%= dot.index %></a>
     <% }); %>
-</p>
+</nav>
 <% } %>
 
-<form method="post" action="<%=
-  (typeof classItem !== 'undefined' && classItem && classItem.id && attempt && attempt.quiz_id)
-    ? ('/classes/' + classItem.id + '/quizzes/' + attempt.quiz_id + '/take/' + index)
-    : (typeof attemptType !== 'undefined' && attemptType === 'overall' && attempt && attempt.id)
-      ? ('/overall/' + attempt.id + '/take/' + index)
-      : ('/progress/' + (attempt ? attempt.id : '') + '/take/' + index)
-%>">
-    <input type="hidden" name="attemptId" value="<%= attempt.id %>">
-    <div class="question-prompt markdown-body" data-markdown><%= question.prompt %></div>
-    <ul>
-        <% (question.answers || []).forEach(function(ans, i) { %>
-            <li>
-                <label>
-                    <input type="radio" name="chosen_index" value="<%= i %>" <%= question.chosenIndex === i ? 'checked' : '' %> />
-                    <span class="markdown-inline" data-markdown="inline"><%= ans %></span>
+<div class="layout">
+    <form method="post" action="<%= base %>/take/<%= index %>" class="card main-col" id="take-form">
+        <input type="hidden" name="attemptId" value="<%= attempt.id %>">
+        <div class="question-prompt markdown-body" data-markdown style="font-size: 1.3rem"><%= question.prompt %></div>
+        <div class="stack" role="radiogroup" aria-label="Answers">
+            <% (question.answers || []).forEach(function(ans, i) { %>
+                <label class="tile <%= question.chosenIndex === i ? 'is-on' : '' %>" style="min-height: 4rem; font-size: 1.05rem">
+                    <span class="tile-badge" aria-hidden="true"><%= i + 1 %></span>
+                    <span class="grow"><span class="markdown-inline" data-markdown="inline"><%= ans %></span></span>
+                    <input type="radio" name="chosen_index" value="<%= i %>" <%= question.chosenIndex === i ? 'checked' : '' %>>
                 </label>
-            </li>
-        <% }); %>
-    </ul>
+            <% }); %>
+        </div>
+        <div class="row" style="justify-content: space-between">
+            <span><% if (index > 1) { %><button type="submit" name="nav" value="prev" class="btn btn-ghost">Previous</button><% } %></span>
+            <% if (index < total) { %>
+                <button type="submit" name="nav" value="next" class="btn">Next question</button>
+            <% } else { %>
+                <button type="submit" name="nav" value="submit" class="btn btn-danger">Submit quiz</button>
+            <% } %>
+        </div>
+    </form>
 
-    <div class="actions">
-        <% if (index > 1) { %>
-            <button type="submit" name="nav" value="prev" class="btn btn-secondary">Previous</button>
+    <aside class="stack side">
+        <% if (typeof taskMastery !== 'undefined' && taskMastery) { %>
+            <div class="card">
+                <h3>This task</h3>
+                <p><%= taskMastery.name %></p>
+                <div class="meter" role="img" aria-label="Your mastery: <%= taskMastery.pct %> percent"><i style="width: <%= taskMastery.pct %>%"></i></div>
+                <p class="text-muted"><%= taskMastery.pct %>% mastery. It updates when you submit.</p>
+            </div>
         <% } %>
-        <% if (index < total) { %>
-            <button type="submit" name="nav" value="next" class="btn">Next</button>
-        <% } else { %>
-            <button type="submit" name="nav" value="submit" class="btn btn-danger">Submit quiz</button>
-        <% } %>
-    </div>
-</form>
-
+        <div class="ai-panel">
+            <p class="ai-label">AI coach</p>
+            <p>Hints are off during a quiz. After you submit, I can explain any question you miss.</p>
+        </div>
+        <% if (settings.keyboard_answers) { %><p class="text-muted">Tip: press 1–<%= (question.answers || []).length %> to pick an answer.</p><% } %>
+    </aside>
+</div>
+<script>
+(function () {
+    var form = document.getElementById('take-form');
+    var radios = Array.prototype.slice.call(form.querySelectorAll('input[name="chosen_index"]'));
+    function paint() {
+        radios.forEach(function (radio) { radio.closest('.tile').classList.toggle('is-on', radio.checked); });
+    }
+    form.addEventListener('change', paint);
+    <% if (settings.keyboard_answers) { %>
+    document.addEventListener('keydown', function (event) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        var radio = radios[parseInt(event.key, 10) - 1];
+        if (!radio) return;
+        radio.checked = true;
+        radio.focus();
+        paint();
+    });
+    <% } %>
+    var timer = document.querySelector('[data-timer]');
+    if (!timer) return;
+    var key = timer.getAttribute('data-key');
+    var end = Number(sessionStorage.getItem(key));
+    if (!end) {
+        end = Date.now() + Number(timer.getAttribute('data-seconds')) * 1000;
+        sessionStorage.setItem(key, String(end));
+    }
+    function tick() {
+        var left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        timer.textContent = left ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : "Time's up";
+        if (left) setTimeout(tick, 500);
+    }
+    tick();
+})();
+</script>
 <%- include('../partials/footer') %>

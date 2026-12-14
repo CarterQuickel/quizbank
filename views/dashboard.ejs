@@ -2,7 +2,7 @@
 <section class="dashboard-hero">
     <div>
         <p class="dashboard-eyebrow"><%= isTeacher ? 'TEACHER WORKSPACE' : 'STUDENT WORKSPACE' %></p>
-        <h1>Welcome back, <span><%= user %></span></h1>
+        <h1>Welcome back, <span><%= (typeof settings !== 'undefined' && settings.display_name) || user %></span></h1>
         <p><%= isTeacher ? 'Pick up where you left off managing your courses and classes.' : 'Your classes, courses, and quizzes are ready when you are.' %></p>
     </div>
     <div class="dashboard-hero-actions">
@@ -87,8 +87,16 @@
                     <nav class="dashboard-pagination" aria-label="Course pages" <%= courses.length < 2 ? 'hidden' : '' %>>
                         <div class="dashboard-page-numbers">
                             <% courses.forEach(function(course, courseIndex) {
-                                var courseInitials = (course.name || '').match(/\b[a-z]/gi);
-                                var pageLabel = courseInitials ? courseInitials.join('').toUpperCase() : String(courseIndex + 1);
+                                var courseName = String(course.name || '').trim();
+                                var courseInitials = courseName.match(/\b[a-z]/gi);
+                                var isolatedNumbers = [];
+                                var numberPattern = /(^|[^a-z0-9])(\d+)(?=$|[^a-z0-9])/gi;
+                                var numberMatch;
+                                while ((numberMatch = numberPattern.exec(courseName)) !== null) {
+                                    isolatedNumbers.push(numberMatch[2]);
+                                }
+                                var pageLabel = (courseInitials ? courseInitials.join('').toUpperCase() : '') + isolatedNumbers.join('');
+                                if (!pageLabel) pageLabel = String(courseIndex + 1);
                             %>
                                 <button class="dashboard-page-number" type="button" data-page-number="<%= courseIndex %>" aria-label="Show course <%= course.name %>" title="<%= course.name %>" <%= courseIndex ? '' : 'aria-current="page"' %>><%= pageLabel %></button>
                             <% }); %>

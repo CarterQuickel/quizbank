@@ -1,112 +1,87 @@
+<% const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz'; %>
+<%- include('../partials/teacher-header', { title: 'Quiz Results - ' + safeQuizName, user, course: null }) %>
 <%
-  const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz';
-  let breadcrumb;
-  if (typeof classItem !== 'undefined' && classItem && classItem.id) {
-    breadcrumb = '<a href="/classes">Classes</a> &rarr; <a href="/classes/' + classItem.id + '">' + classItem.name + '</a> &rarr; ' + safeQuizName + ' &rarr; Results';
-  } else {
-    breadcrumb = safeQuizName + ' &rarr; Results';
-  }
+  const coachHref = attempt.is_progress_quiz
+      ? '/progress/' + attempt.id + '/coach'
+      : (classItem && classItem.id && quiz && quiz.id ? '/classes/' + classItem.id + '/quizzes/' + quiz.id + '/results/' + attempt.id + '/coach' : null);
+  const missed = (answers || []).filter(function(a) { return !a.is_correct; });
+  const choice = function(a) {
+      const i = parseInt(a.chosen_index, 10);
+      return !Number.isNaN(i) && a.answers && a.answers[i] ? a.answers[i] : '(no answer)';
+  };
 %>
-<%- include('../partials/teacher-header', { title: 'Quiz Results - ' + safeQuizName, user, course: null, breadcrumb }) %>
-<h1>Results for <%= safeQuizName %></h1>
-<% if (typeof classItem !== 'undefined' && classItem && classItem.name) { %>
-<p>Class: <strong><%= classItem.name %></strong></p>
-<% } %>
+<header class="page-hero">
+    <div>
+        <p class="eyebrow">Results</p>
+        <h1><%= attempt.correct_questions || 0 %> of <%= attempt.total_questions || 0 %> correct · <%= attempt.score != null ? attempt.score.toFixed(1) : '0.0' %>%</h1>
+        <p><%= safeQuizName %><% if (typeof classItem !== 'undefined' && classItem && classItem.name) { %> · <%= classItem.name %><% } %></p>
+    </div>
+    <div class="page-hero-actions">
+        <% if (course && course.id) { %><a href="/courses/<%= course.id %>/mastery" class="btn">View my mastery</a><% } %>
+    </div>
+</header>
 
-<p>
-    Score:
-    <strong>
-        <%= attempt.correct_questions || 0 %> / <%= attempt.total_questions || 0 %>
-    </strong>
-    (<%= attempt.score != null ? attempt.score.toFixed(1) : '0.0' %>%)
-</p>
+<div class="layout">
+    <section class="card side" style="max-width: 420px">
+        <% if (typeof summary !== 'undefined' && summary) { %>
+            <h2>My mastery</h2>
+            <%- include('../partials/mastery-ring', { summary }) %>
+        <% } %>
+        <h3>This attempt by unit</h3>
+        <% if (!(breakdown.units || []).length) { %><p class="text-muted">No unit breakdown available.</p><% } %>
+        <% (breakdown.units || []).forEach(function(u) { %>
+            <div>
+                <div class="row" style="justify-content: space-between"><strong><%= u.name %></strong><span class="text-muted"><%= u.total - u.missed %> / <%= u.total %></span></div>
+                <div class="meter"><i style="width: <%= u.total ? Math.round((u.total - u.missed) * 100 / u.total) : 0 %>%"></i></div>
+            </div>
+        <% }); %>
+        <h3>This attempt by task</h3>
+        <% if (!(breakdown.tasks || []).length) { %><p class="text-muted">No task breakdown available.</p><% } %>
+        <% (breakdown.tasks || []).forEach(function(t) { %>
+            <div class="row" style="justify-content: space-between"><span><%= t.name %></span><span class="chip <%= t.missed ? 'chip-warn' : '' %>"><%= t.missed %> missed of <%= t.total %></span></div>
+        <% }); %>
+    </section>
 
-<p>
-<% if (typeof course !== 'undefined' && course && course.id) { %>
-    <a href="/courses/<%= course.id %>/mastery" class="btn">View my mastery for this course</a>
-    <% } %>
+    <div class="stack main-col">
+        <section class="ai-panel">
+            <p class="ai-label">AI coach</p>
+            <h2><%= missed.length ? 'Work on what you missed' : 'Every answer correct' %></h2>
+            <p class="ai-muted">Get a study plan for this attempt, or ask a question about it.</p>
+            <% if (coachHref) { %><p><a href="<%= coachHref %>" class="btn ai-coach-btn">Build my study plan</a></p><% } %>
+            <%- include('../partials/coach-ask', { askAttemptId: attempt.id }) %>
+        </section>
 
-<% if (attempt && attempt.id) { %>
+        <section class="card">
+            <h2>Missed questions</h2>
+            <% if (!missed.length) { %><p class="text-muted">Nothing to review.</p><% } %>
+            <% missed.forEach(function(a) { %>
+                <div class="tile" style="cursor: default; flex-wrap: wrap">
+                    <span class="tile-badge"><%= answers.indexOf(a) + 1 %></span>
+                    <span class="grow">
+                        <strong><span class="markdown-inline" data-markdown="inline"><%= a.prompt %></span></strong><br>
+                        <span class="text-muted">Your answer: <span class="markdown-inline" data-markdown="inline"><%= choice(a) %></span></span>
+                    </span>
+                    <button type="button" class="btn btn-ghost" data-explain="<%= a.id %>" data-attempt="<%= attempt.id %>" aria-controls="explain-<%= a.id %>">Explain</button>
+                </div>
+                <div class="ai-panel ai-reply" id="explain-<%= a.id %>" aria-live="polite" hidden></div>
+            <% }); %>
+        </section>
+    </div>
+</div>
 
-    <a
-        href="<%=
-            attempt.is_progress_quiz
-                ? ('/progress/' + attempt.id + '/coach')
-                : (classItem && classItem.id && quiz && quiz.id
-                    ? ('/classes/' + classItem.id + '/quizzes/' + quiz.id + '/results/' + attempt.id + '/coach')
-                    : '#')
-        %>"
-        class="btn ai-coach-btn"
-    >
-        Ask the AI Coach for an improvement plan
-    </a>
-
-<% } %>
-
-</p>
-
-<h2>By task</h2>
-<% if ((breakdown.tasks || []).length === 0) { %>
-<p>No task breakdown available.</p>
-<% } else { %>
+<h2>Every question</h2>
 <table>
-    <thead>
-        <tr><th>Task</th><th>Questions</th><th>Missed</th></tr>
-    </thead>
-    <tbody>
-    <% breakdown.tasks.forEach(function(t) { %>
-        <tr>
-            <td><%= t.name %></td>
-            <td><%= t.total %></td>
-            <td><%= t.missed %></td>
-        </tr>
-    <% }); %>
-    </tbody>
-</table>
-<% } %>
-
-<h2>By unit</h2>
-<% if ((breakdown.units || []).length === 0) { %>
-<p>No unit breakdown available.</p>
-<% } else { %>
-<table>
-    <thead>
-        <tr><th>Unit</th><th>Questions</th><th>Missed</th></tr>
-    </thead>
-    <tbody>
-    <% breakdown.units.forEach(function(u) { %>
-        <tr>
-            <td><%= u.name %></td>
-            <td><%= u.total %></td>
-            <td><%= u.missed %></td>
-        </tr>
-    <% }); %>
-    </tbody>
-</table>
-<% } %>
-
-<h2>Per question</h2>
-<table>
-    <thead>
-        <tr><th>#</th><th>Question</th><th>Your answer</th><th>Result</th></tr>
-    </thead>
+    <thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Result</th></tr></thead>
     <tbody>
     <% (answers || []).forEach(function(a, idx) { %>
         <tr>
             <td><%= idx + 1 %></td>
             <td><span class="markdown-inline" data-markdown="inline"><%= a.prompt %></span></td>
-            <td>
-                <% if (a.chosen_index != null && !Number.isNaN(parseInt(a.chosen_index))) { %>
-                    <span class="markdown-inline" data-markdown="inline"><%= (a.answers && a.answers[parseInt(a.chosen_index)]) ? a.answers[parseInt(a.chosen_index)] : '(no answer)' %></span>
-                <% } else { %>
-                    (no answer)
-                <% } %>
-            </td>
-            <td><%= a.is_correct ? 'Correct' : 'Incorrect' %></td>
+            <td><span class="markdown-inline" data-markdown="inline"><%= choice(a) %></span></td>
+            <td><span class="chip <%= a.is_correct ? '' : 'chip-warn' %>"><%= a.is_correct ? 'Correct' : 'Incorrect' %></span></td>
         </tr>
     <% }); %>
     </tbody>
 </table>
-
+<script src="/js/study-ai.js"></script>
 <%- include('../partials/footer') %>
-

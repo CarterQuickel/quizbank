@@ -1,0 +1,123 @@
+<%- include('partials/teacher-header', { title: 'Settings', user }) %>
+<% const shownName = settings.display_name || user; %>
+<form method="post" action="/settings" enctype="multipart/form-data">
+    <header class="page-hero">
+        <div>
+            <p class="eyebrow">Account</p>
+            <h1>Settings</h1>
+            <p>Saved to your account, so they follow you to any computer.</p>
+        </div>
+        <div class="page-hero-actions"><button type="submit" class="btn">Save changes</button></div>
+    </header>
+    <% if (saved) { %><p class="card" role="status">Settings saved.</p><% } %>
+    <% if (error) { %><p class="card" role="alert"><%= error %></p><% } %>
+
+    <div class="layout">
+        <nav class="card side" aria-label="Settings sections" style="max-width: 220px">
+            <a class="tile" href="#profile">Profile</a>
+            <a class="tile" href="#look">Appearance</a>
+            <a class="tile" href="#study">Quizzes &amp; study</a>
+            <a class="tile" href="#ai">AI preferences</a>
+        </nav>
+
+        <div class="stack main-col">
+            <section class="card" id="profile">
+                <h2>Profile picture</h2>
+                <div class="row">
+                    <div class="avatar-large" id="avatar-preview">
+                        <% if (settings.has_avatar) { %>
+                            <img src="/settings/avatar?v=<%= encodeURIComponent(settings.avatar_version) %>" alt="Your profile picture">
+                        <% } else { %><%= String(shownName).slice(0, 2).toUpperCase() %><% } %>
+                    </div>
+                    <div class="stack grow">
+                        <input type="file" name="avatar" id="avatar-input" accept="image/png,image/jpeg,image/webp" aria-label="Choose a profile picture">
+                        <% if (settings.has_avatar) { %>
+                            <label><input type="checkbox" name="remove_avatar" value="1"> Remove picture and use initials</label>
+                        <% } %>
+                        <p class="text-muted">PNG, JPG or WebP, up to 2 MB. Shown beside the menu button on every page.</p>
+                    </div>
+                </div>
+                <label>Display name
+                    <input type="text" name="display_name" maxlength="60" value="<%= settings.display_name %>" placeholder="<%= user %>">
+                </label>
+            </section>
+
+            <section class="card" id="look">
+                <h2>Appearance</h2>
+                <label>Theme
+                    <select name="theme">
+                        <% [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match device']].forEach(function(o) { %>
+                            <option value="<%= o[0] %>" <%= settings.theme === o[0] ? 'selected' : '' %>><%= o[1] %></option>
+                        <% }); %>
+                    </select>
+                </label>
+                <label>Accent colour
+                    <select name="accent">
+                        <% [['green', 'Spartan green'], ['forest', 'Forest'], ['blue', 'Blue'], ['purple', 'Purple'], ['orange', 'Orange']].forEach(function(o) { %>
+                            <option value="<%= o[0] %>" <%= settings.accent === o[0] ? 'selected' : '' %>><%= o[1] %></option>
+                        <% }); %>
+                    </select>
+                </label>
+                <label class="tile"><span class="grow"><strong>Compact layout</strong><br><span class="text-muted">Tighter rows in question and task lists</span></span>
+                    <input type="checkbox" name="compact" value="1" <%= settings.compact ? 'checked' : '' %>></label>
+                <label class="tile"><span class="grow"><strong>Reduce motion</strong><br><span class="text-muted">Turns off slide and loading animations</span></span>
+                    <input type="checkbox" name="reduce_motion" value="1" <%= settings.reduce_motion ? 'checked' : '' %>></label>
+            </section>
+        </div>
+
+        <div class="stack side">
+            <section class="card" id="study">
+                <h2>Quizzes &amp; study</h2>
+                <label class="tile"><span class="grow"><strong>Question timer</strong><br><span class="text-muted">Countdown while taking a quiz</span></span>
+                    <input type="checkbox" name="show_timer" value="1" <%= settings.show_timer ? 'checked' : '' %>></label>
+                <label class="tile"><span class="grow"><strong>Keyboard answering</strong><br><span class="text-muted">Press 1–9 to pick an answer</span></span>
+                    <input type="checkbox" name="keyboard_answers" value="1" <%= settings.keyboard_answers ? 'checked' : '' %>></label>
+                <label>Start page after sign-in
+                    <select name="start_page">
+                        <option value="/" <%= settings.start_page === '/' ? 'selected' : '' %>>Dashboard</option>
+                        <option value="/classes" <%= settings.start_page === '/classes' ? 'selected' : '' %>>Classes</option>
+                        <% if (isTeacher) { %><option value="/courses" <%= settings.start_page === '/courses' ? 'selected' : '' %>>My courses</option><% } %>
+                    </select>
+                </label>
+            </section>
+            <section class="ai-panel" id="ai">
+                <p class="ai-label">AI preferences</p>
+                <label>Explanation style
+                    <select name="explanation_style">
+                        <option value="short" <%= settings.explanation_style === 'short' ? 'selected' : '' %>>Short and direct</option>
+                        <option value="steps" <%= settings.explanation_style === 'steps' ? 'selected' : '' %>>Step by step</option>
+                    </select>
+                </label>
+                <% if (isTeacher) { %>
+                    <label>Questions per generation
+                        <select name="generation_count">
+                            <% [5, 10, 20].forEach(function(n) { %>
+                                <option value="<%= n %>" <%= (settings.generation_count || defaultGenerationCount) === n ? 'selected' : '' %>><%= n %></option>
+                            <% }); %>
+                        </select>
+                    </label>
+                <% } %>
+            </section>
+        </div>
+    </div>
+</form>
+<script>
+(function () {
+    var input = document.getElementById('avatar-input');
+    var preview = document.getElementById('avatar-preview');
+    input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            alert('That picture is larger than 2 MB.');
+            input.value = '';
+            return;
+        }
+        var img = document.createElement('img');
+        img.alt = 'New profile picture';
+        img.src = URL.createObjectURL(file);
+        preview.replaceChildren(img);
+    });
+})();
+</script>
+<%- include('partials/footer') %>
