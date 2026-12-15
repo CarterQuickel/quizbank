@@ -34,7 +34,7 @@
         active = details;
         results.textContent = '';
         document.getElementById('assist-title').textContent =
-            details ? 'AI assist · question ' + details.getAttribute('data-number') : 'AI assist';
+            details ? '✦ Qarma · Question ' + details.getAttribute('data-number') : '✦ Qarma';
         document.getElementById('assist-hint').hidden = !!details;
         actionButtons.forEach(function (button) { button.disabled = !details; });
     }

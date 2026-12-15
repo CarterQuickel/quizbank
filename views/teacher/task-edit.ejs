@@ -9,7 +9,7 @@
     <div class="page-hero-actions">
         <button type="button" class="btn copy-id-btn" data-copy-text="/api/task/<%= task.id %>" title="Copy task API call to clipboard">Copy API call</button>
         <a href="/courses/<%= course.id %>/tasks/<%= task.id %>/questions/new" class="btn">Add question</a>
-        <a href="/courses/<%= course.id %>/questions" class="btn">✦ Generate with AI</a>
+        <a href="/courses/<%= course.id %>/questions" class="btn">✦ Generate with Qarma</a>
     </div>
 </header>
 
@@ -39,7 +39,7 @@
             <button type="button" class="btn btn-ghost formbar-poll-btn" data-poll-url="/courses/<%= course.id %>/tasks/<%= task.id %>/formbar-poll" title="Create Formbar poll (random question)">Poll in Formbar</button>
         </div>
         <% if (questions.length === 0) { %>
-        <p class="card">No questions yet. Add one by hand or generate some with AI.</p>
+        <p class="card">No questions yet. Add one by hand or generate some with Qarma.</p>
         <% } else { %>
         <div class="question-accordion">
 <% questions.forEach(function(q, idx) { %>
@@ -126,11 +126,11 @@
     </section>
 
     <aside class="ai-panel side" id="assist" data-base="/courses/<%= course.id %>/tasks/<%= task.id %>/questions">
-        <p class="ai-label" id="assist-title">AI assist</p>
+        <p class="ai-label" id="assist-title">✦ Qarma</p>
         <p class="ai-muted" id="assist-hint">Open a question to use these tools.</p>
         <button type="button" class="btn" data-assist="improve" disabled>Improve wording</button>
-        <button type="button" class="btn btn-ghost" data-assist="distractors" disabled>Make new wrong answers</button>
-        <button type="button" class="btn btn-ghost" data-assist="variations" disabled>Write 3 variations</button>
+        <button type="button" class="btn btn-ghost" data-assist="distractors" disabled>Make new answers</button>
+        <button type="button" class="btn btn-ghost" data-assist="variations" disabled>Write variations</button>
         <button type="button" class="btn btn-ghost" data-assist="check" disabled>Check for problems</button>
         <div class="ai-busy" id="assist-busy" hidden></div>
         <div class="stack" id="assist-results" aria-live="polite"></div>
