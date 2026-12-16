@@ -15,7 +15,7 @@
     <div class="layout">
         <div class="stack main-col">
             <section class="card" id="profile">
-                <h2>Profile picture</h2>
+                <h2>Profile</h2>
                 <div class="row">
                     <div class="avatar-large" id="avatar-preview">
                         <% if (settings.has_avatar) { %>
@@ -44,7 +44,7 @@
                         <% }); %>
                     </select>
                 </label>
-                <label>Accent colour
+                <label>Accent
                     <select name="accent">
                         <% [['green', 'Spartan green'], ['forest', 'Forest'], ['blue', 'Blue'], ['purple', 'Purple'], ['orange', 'Orange']].forEach(function(o) { %>
                             <option value="<%= o[0] %>" <%= settings.accent === o[0] ? 'selected' : '' %>><%= o[1] %></option>

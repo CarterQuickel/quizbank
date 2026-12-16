@@ -673,7 +673,6 @@ body.nav-open {
 
 .dashboard-class-meta {
     display: block;
-    margin-top: 0.2rem;
     color: var(--color-text-muted);
     font-size: 0.84rem;
 }
@@ -685,11 +684,11 @@ body.nav-open {
 }
 
 .dashboard-class-chevron::before {
-    content: '⌄';
+    content: '+';
 }
 
 .dashboard-class-card[open] .dashboard-class-chevron::before {
-    content: '⌃';
+    content: '-';
 }
 
 .dashboard-list-icon {

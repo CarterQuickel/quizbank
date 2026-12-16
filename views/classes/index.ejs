@@ -37,7 +37,6 @@
         <div>
             <h2>Classes</h2>
         </div>
-        <span class="dashboard-text-link"><%= assignedQuizCount %> assigned quizzes</span>
     </div>
 <% if (!allClasses.length) { %>
     <div class="dashboard-empty">
@@ -63,20 +62,27 @@
                 </button>
                 <span class="dashboard-list-icon" aria-hidden="true">▦</span>
                 <div class="dashboard-class-heading">
-                    <span class="class-role"><%= c.role === 'teacher' ? 'Teacher' : 'Student' %></span>
                     <h3><%= c.name %></h3>
-                    <span class="dashboard-class-meta">
-                        <%= c.studentCount %> student<%= c.studentCount === 1 ? '' : 's' %>
-                    <% if ((c.courses || []).length) { %>
-                        · <%= c.courses.length %> course<%= c.courses.length === 1 ? '' : 's' %>
-                    <% } %>
-                    <% if (c.focusedCourse) { %>
-                        &middot; Focused: <%= c.focusedCourse.name %>
-                    <% } %>
-                    <% if ((c.quizzes || []).length) { %>
-                        · <%= c.quizzes.length %> quiz<%= c.quizzes.length === 1 ? '' : 'zes' %>
-                    <% } %>
-                    </span>
+                    <div style="display: flex; flex-direction: row; align-items: center; gap: 0.5rem;">
+                        <% if (c.role === 'teacher') { %>
+                        <span class="class-role" style="display: flex; flex-direction: row; align-items: center; gap: 0.5rem;"><%= c.role === 'teacher' ? 'Teacher' : 'Student' %></span>
+                            <% } %>
+                            <span class="dashboard-class-meta">
+                                <% if (c.role === 'teacher') { %>
+                                    <%= c.studentCount %> student<%= c.studentCount === 1 ? '' : 's' %>
+                                <% } %>
+                                <% if ((c.courses || []).length) { %>
+                                    · <%= c.courses.length %> course<%= c.courses.length === 1 ? '' : 's' %>
+                                <% } %>
+                                <% if (c.focusedCourse) { %>
+                                    &middot; Focused: <%= c.focusedCourse.name %>
+                                <% } %>
+                                <% if ((c.quizzes || []).length) { %>
+                                    · <%= c.quizzes.length %> quiz<%= c.quizzes.length === 1 ? '' : 'zes' %>
+                                <% } %>
+                            </span>
+                        </span>
+                    </div>
                 </div>
                 <% if (c.role === 'teacher') { %>
                     <a href="/classes/<%= c.id %>" class="btn btn-small quiz-list-open-btn" onclick="event.stopPropagation()">Manage</a>
