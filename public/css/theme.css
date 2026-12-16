@@ -163,6 +163,10 @@ main.page>h1 .archived-badge {
     background: linear-gradient(120deg, var(--grad-a), var(--grad-b));
 }
 
+.page-hero.qarma {
+    background: linear-gradient(110deg, #7e22ce, #ec4899)
+}
+
 .page-hero h1 {
     margin: 0.15rem 0;
 }

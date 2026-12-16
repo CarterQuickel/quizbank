@@ -1,8 +1,8 @@
 <% const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz'; %>
-<%- include('../partials/teacher-header', { title: 'AI Coach - ' + safeQuizName, user, course: null }) %>
+<%- include('../partials/teacher-header', { title: 'Qarma - ' + safeQuizName, user, course: null }) %>
 <header class="page-hero">
     <div>
-        <p class="eyebrow">AI coach</p>
+        <p class="eyebrow">✦ Qarma</p>
         <h1><%= safeQuizName %></h1>
         <p>
             <% if (course && course.name) { %><%= course.name %><% } %>
@@ -25,7 +25,7 @@
         <% if (typeof plan === 'string') { %>
             <%- plan %>
         <% } else { %>
-            <p>The AI coach was unable to generate a plan.</p>
+            <p>Qarma was unable to generate a plan.</p>
         <% } %>
     </div>
     <% if ((attempt && attempt.id) || (course && course.id)) { %>
