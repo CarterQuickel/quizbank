@@ -54,9 +54,9 @@ A good order to build a course is: **tasks first**, then units, vocabulary, ques
 ### 1. Create a course
 
 1. Open **My Courses**.
-2. Click **New Course** and give it a name.
+2. Click **Create a course** and give it a name.
 3. Optionally mark the course **Public** so other tools can list it through the API.
-4. Open the course card (the accordion) to see links for Tasks, Units, Vocabulary, Quizzes, Questions, and Import.
+4. Click **Manage** to go straight to the course's tasks, or open the course card to see Tasks, Units, Vocabulary, Quizzes, Questions, Import, and Export.
 
 You can rename a course from that card, drag the ⋮⋮ handle to reorder courses, or delete the course if you no longer need it. Deleting a course also deletes its units, tasks, vocab, questions, and quizzes.
 
@@ -194,7 +194,7 @@ Open the quiz in **Quizzes**, then choose QTI, Kahoot, Gimkit, or Blooket export
 ## Helpful tips
 
 - Drag the ⋮⋮ handle to reorder courses, tasks, units, quizzes, and many lists inside a course.
-- The small copy button (⧉) copies an API path, such as `/api/course/1`. That is useful if someone is connecting another app; most teachers and students can ignore it.
+- The small copy button (🗐) copies an API path, such as `/api/course/1`. That is useful if someone is connecting another app; most teachers and students can ignore it.
 - Questions marked **bad** stay in the bank for the generator to learn from, but students will not see them.
 - Mastery is tracked per task. Assigning a course to a class is what lets students practice and lets you see their progress.
 - If a student is missing from a class, fix the roster in Formbar, then return to QuizBank.

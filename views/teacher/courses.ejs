@@ -1,68 +1,123 @@
 <%- include('../partials/teacher-header', { title: 'My Courses', user }) %>
-<h1>My Courses</h1>
-<p><a href="/courses/new" class="btn">New Course</a></p>
+<% const total = function(key) { return courses.reduce(function(sum, c) { return sum + (c[key] || 0); }, 0); }; %>
 
-<% if (courses.length === 0) { %>
-<p>No courses yet.</p>
-<% } else { %>
-<div class="course-accordion reorderable-list" data-reorder-url="/api/courses/reorder">
-<% courses.forEach(function(c, idx) { %>
-    <details class="course-details" id="course-<%= c.id %>" data-id="<%= c.id %>">
-        <summary class="course-summary">
-            <span class="reorderable-handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
-            <span class="course-order" data-prefix=""><%= (c.sort_order != null ? c.sort_order : idx) + 1 %></span>
-            <button
-                type="button"
-                class="btn btn-small copy-id-btn"
-                data-copy-text="/api/course/<%= c.id %>"
-                aria-label="Copy course API call to clipboard"
-                title="Copy course API call to clipboard"
-                onclick="event.stopPropagation();"
-            >
-                ⧉
-            </button>
-            <button
-                type="button"
-                class="btn btn-small formbar-poll-btn"
-                data-poll-url="/courses/<%= c.id %>/formbar-poll"
-                aria-label="Create Formbar poll from a random course question"
-                title="Create Formbar poll (random question)"
-                onclick="event.stopPropagation();"
-            >
-                ◎
-            </button>
-            <span class="course-name"><%= c.name %></span>
-        </summary>
+<section class="dashboard-hero">
+    <div>
+        <p class="dashboard-eyebrow">TEACHER WORKSPACE</p>
+        <h1>Your courses</h1>
+        <p>Organize tasks, units, vocabulary, questions, and quizzes in one place.</p>
+    </div>
+    <div class="dashboard-hero-actions">
+        <a href="/courses/new" class="btn">Create a course</a>
+    </div>
+</section>
 
-        <div class="course-content">
-            <ul class="links">
-                <li><strong><a href="/courses/<%= c.id %>/tasks">Tasks</a></strong> (<%= c.taskCount %>)</li>
-                <li><strong><a href="/courses/<%= c.id %>/units">Units</a></strong> (<%= c.unitCount %>)</li>
-                <li><strong><a href="/courses/<%= c.id %>/vocab">Vocabulary</a></strong> (<%= c.vocabCount %>)</li>
-                <li><strong><a href="/courses/<%= c.id %>/quizzes">Quizzes</a></strong> (<%= c.quizCount %>)</li>
-                <li><strong><a href="/courses/<%= c.id %>/questions">Questions</a></strong> (<%= c.goodQuestionCount || 0 %>)</li>
-                <li><strong><a href="/courses/<%= c.id %>/import">Import from Excel/CSV</a></strong></li>
-                <li><strong><a href="/courses/<%= c.id %>/export-template" onclick="event.stopPropagation()">Export to Excel</a></strong></li>
-            </ul>
+<section class="dashboard-stats" aria-label="Course overview">
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">▤</span>
+        <div><strong><%= courses.length %></strong><span>Courses</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">✓</span>
+        <div><strong><%= total('taskCount') %></strong><span>Learning tasks</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">✎</span>
+        <div><strong><%= total('quizCount') %></strong><span>Quizzes</span></div>
+    </article>
+    <article class="dashboard-stat">
+        <span class="dashboard-stat-icon" aria-hidden="true">?</span>
+        <div><strong><%= total('goodQuestionCount') %></strong><span>Questions</span></div>
+    </article>
+</section>
 
-            <form method="post" action="/courses/<%= c.id %>" class="course-edit-form">
-                <div class="field-row">
-                    <label>Name <input type="text" name="name" value="<%= c.name %>" required /></label>
-                    <button type="submit" class="btn btn-small">Save</button>
-                </div>
-                <!-- <label style="margin-top: 0.5rem;"><input type="checkbox" name="is_public" value="1" <%= c.is_public ? 'checked' : '' %> /> Public</label> -->
-            </form>
-            <form method="post"
-                  action="/courses/<%= c.id %>/delete"
-                  style="margin-top:0.5rem;"
-                  onsubmit="return confirm('Delete this course and all of its units, tasks, vocab, and quizzes? This cannot be undone.');">
-                <button type="submit" class="btn btn-small btn-danger">Delete course</button>
-            </form>
+<section class="dashboard-section">
+    <div class="dashboard-section-heading">
+        <div>
+            <h2>Courses</h2>
         </div>
-    </details>
-<% }); %>
+    </div>
+<% if (!courses.length) { %>
+    <div class="dashboard-empty">
+        <h3>Start with a course</h3>
+        <p>Create a course to organize tasks, vocabulary, questions, and quizzes.</p>
+        <a href="/courses/new" class="btn btn-small">Create a course</a>
+    </div>
+<% } else { %>
+<div class="dashboard-list reorderable-list" data-reorder-url="/api/courses/reorder">
+    <% courses.forEach(function(c, idx) { %>
+        <details class="dashboard-class-card" id="course-<%= c.id %>" data-id="<%= c.id %>">
+            <summary class="dashboard-class-summary">
+                <span class="reorderable-handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
+                <span class="unit-order" data-prefix=""><%= idx + 1 %></span>
+                <button
+                    type="button"
+                    class="btn btn-small copy-id-btn"
+                    data-copy-text="/api/course/<%= c.id %>"
+                    aria-label="Copy course API call to clipboard"
+                    title="Copy course API call to clipboard"
+                    onclick="event.stopPropagation();"
+                >
+                    🗐
+                </button>
+                <button
+                    type="button"
+                    class="formbar-poll-btn"
+                    style="display: flex; align-items: center; justify-content: center;"
+                    data-poll-url="/courses/<%= c.id %>/formbar-poll"
+                    aria-label="Create Formbar poll from a random course question"
+                    title="Create Formbar poll (random question)"
+                    onclick="event.stopPropagation();"
+                >
+                    <img src="/images/formbar.png" alt="Formbar poll" width="20" height="20" />
+                </button>
+                <span class="dashboard-list-icon" aria-hidden="true">▤</span>
+                <div class="dashboard-class-heading">
+                    <h3><%= c.name %></h3>
+                    <span class="dashboard-class-meta">
+                        <%= c.taskCount %> task<%= c.taskCount === 1 ? '' : 's' %>
+                        · <%= c.unitCount %> unit<%= c.unitCount === 1 ? '' : 's' %>
+                        · <%= c.quizCount %> quiz<%= c.quizCount === 1 ? '' : 'zes' %>
+                        · <%= c.goodQuestionCount %> question<%= c.goodQuestionCount === 1 ? '' : 's' %>
+                    </span>
+                </div>
+                <span class="dashboard-class-chevron" aria-hidden="true"></span>
+            </summary>
+
+            <div class="course-content">
+                <nav class="course-tiles" aria-label="<%= c.name %> sections">
+                    <a class="course-tile" href="/courses/<%= c.id %>/tasks"><strong><%= c.taskCount %></strong>Tasks</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/units"><strong><%= c.unitCount %></strong>Units</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/vocab"><strong><%= c.vocabCount %></strong>Vocabulary</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/quizzes"><strong><%= c.quizCount %></strong>Quizzes</a>
+                    <a class="course-tile qarma" href="/courses/<%= c.id %>/questions"><strong><%= c.goodQuestionCount %></strong>✦ Questions</a>
+                </nav>
+
+                <div class="course-import-export" style="margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <img src="/images/excel.png" alt="Excel" width="40" height="40" />
+                    <div>
+                        <a href="/courses/<%= c.id %>/import" class="btn btn-small btn-secondary">Import from Excel/CSV</a>
+                        <a href="/courses/<%= c.id %>/export-template" class="btn btn-small btn-secondary">Export to Excel</a>
+                    </div>
+                </div>
+
+                <form method="post" action="/courses/<%= c.id %>" class="course-edit-form">
+                    <div class="field-row">
+                        <label>Name <input type="text" name="name" value="<%= c.name %>" required /></label>
+                        <button type="submit" class="btn btn-small">Save</button>
+                    </div>
+                    <!-- <label style="margin-top: 0.5rem;"><input type="checkbox" name="is_public" value="1" <%= c.is_public ? 'checked' : '' %> /> Public</label> -->
+                </form>
+                <form method="post"
+                      action="/courses/<%= c.id %>/delete"
+                      style="margin-top:0.5rem;"
+                      onsubmit="return confirm('Delete this course and all of its units, tasks, vocab, and quizzes? This cannot be undone.');">
+                    <button type="submit" class="btn btn-small btn-danger">Delete course</button>
+                </form>
+            </div>
+        </details>
+    <% }); %>
 </div>
-<% } %>
 
 <script>
 (function() {
@@ -73,5 +128,7 @@
     }
 })();
 </script>
+<% } %>
+</section>
 
 <%- include('../partials/footer') %>

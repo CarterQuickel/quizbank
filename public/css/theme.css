@@ -3,6 +3,10 @@
 :root {
     --grad-a: #075b3b;
     --grad-b: #0b7a43;
+    --qarma-gradient-a: #7e22ce;
+    --qarma-gradient-b: #ec4899;
+    --qarma-gradient-hover-a: #6b21a8;
+    --qarma-gradient-hover-b: #db2777;
     --color-bright: #00954c;
     --color-tint: #eaf5ee;
     --color-soft: #f3f8f5;
@@ -164,7 +168,7 @@ main.page>h1 .archived-badge {
 }
 
 .page-hero.qarma {
-    background: linear-gradient(110deg, #7e22ce, #ec4899)
+    background: linear-gradient(110deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
 }
 
 .page-hero h1 {
@@ -545,7 +549,7 @@ form label.tile {
 .ai-panel h2,
 .ai-panel h3 {
     margin: 0;
-    background: linear-gradient(110deg, #7e22ce, #ec4899);
+    background: linear-gradient(110deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
@@ -562,7 +566,7 @@ form label.tile {
 
 .ai-label {
     letter-spacing: 0.06em;
-    background: linear-gradient(110deg, #7e22ce, #ec4899);
+    background: linear-gradient(110deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
@@ -576,6 +580,7 @@ form label.tile {
     font-size: 0.85rem;
 }
 
+
 .ai-box {
     padding: 0.7rem 0.8rem;
     border: 1px solid var(--color-border);
@@ -588,18 +593,18 @@ form label.tile {
 .ai-panel .btn,
 .ai-box .btn {
     border: 1px solid transparent;
-    background: linear-gradient(110deg, #7e22ce, #ec4899);
+    background: linear-gradient(110deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
     color: #fff;
 }
 
 .ai-panel .btn:hover,
 .ai-box .btn:hover {
-    background: linear-gradient(110deg, #6b21a8, #db2777);
+    background: linear-gradient(110deg, var(--qarma-gradient-hover-a), var(--qarma-gradient-hover-b));
 }
 
 .ai-panel .btn:focus-visible,
 .ai-box .btn:focus-visible {
-    outline: 2px solid #7e22ce;
+    outline: 2px solid var(--qarma-gradient-a);
     outline-offset: 2px;
 }
 
@@ -627,7 +632,7 @@ form label.tile {
     display: block;
     width: 35%;
     height: 100%;
-    background: linear-gradient(90deg, #7e22ce, #ec4899);
+    background: linear-gradient(90deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
     animation: ai-slide 1.3s ease-in-out infinite;
 }
 

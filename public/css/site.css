@@ -78,6 +78,33 @@ body>.page {
     transition: transform 0.25s ease;
 }
 
+/* 1. Set total width (thumb width + left/right spacing) */
+.site-nav::-webkit-scrollbar {
+  width: 14px; 
+}
+
+/* 2. Optional: Add top/bottom margin to the track itself */
+.site-nav::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 8px; 
+}
+
+/* 3. Create the "margin" around the thumb */
+.site-nav::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.35);
+  border-radius: 9999px;
+  
+  /* Acts as the margin around the thumb */
+  border: 5px solid transparent; 
+  
+  /* Keeps the background color inside the border */
+  background-clip: padding-box; 
+}
+
+.site-nav::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
 .site-nav.is-open {
     transform: translateX(0);
 }
@@ -1475,6 +1502,10 @@ form input[type="checkbox"] {
     outline-offset: 2px;
 }
 
+.btn.qarma {
+    color: var(--qarma-gradient-b) !important;
+}
+
 .btn-secondary {
     background: var(--color-secondary);
 }
@@ -1731,6 +1762,70 @@ ul.links a:hover {
 .course-content .course-edit-form .btn {
     margin-right: 0.5rem;
     margin-top: 0.5rem;
+}
+
+.course-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+}
+
+.course-tile {
+    display: flex;
+    flex-direction: column;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: 11px;
+    color: var(--color-link);
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.course-tile.qarma {
+    color: white;
+    background: linear-gradient(110deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
+}
+
+.course-tile strong {
+    font-size: 1.25rem;
+}
+
+.course-tile:hover {
+    border-color: var(--color-primary);
+    background: var(--color-soft);
+}
+
+.course-tile.qarma:hover {
+    background: linear-gradient(110deg, var(--qarma-gradient-hover-a), var(--qarma-gradient-hover-b));
+}
+
+.formbar-poll-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 11px;
+    background: var(--color-soft);
+    cursor: pointer;
+    transition: background 0.3s, border-color 0.3s;
+}
+
+.formbar-poll-btn:hover {
+    border-color: var(--color-primary);
+    background: var(--color-soft-hover);
+}
+
+.course-import-export {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: 11px;
 }
 
 /* Vocab accordion */
