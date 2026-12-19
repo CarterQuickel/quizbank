@@ -2364,7 +2364,25 @@ router.post('/courses/:courseId/questions/generate', requireCourseOwner, questio
 
 router.get('/courses/:courseId/quizzes', requireCourseOwner, async (req, res) => {
     const quizzes = await all('SELECT id, name, sort_order, created_at FROM quizzes WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    res.render('teacher/quiz-list', { user: req.session.user, course: req.course, quizzes });
+    const rows = await all(
+        `SELECT qq.id AS item_id, qq.quiz_id, q.id, q.prompt, q.correct_answer, q.correct_index, q.answers, q.time
+         FROM quiz_questions qq
+         JOIN quizzes z ON qq.quiz_id = z.id
+         JOIN questions q ON qq.question_id = q.id
+         JOIN tasks t ON q.task_id = t.id
+         WHERE z.course_id = ? AND t.course_id = ? AND COALESCE(q.quality, '') != 'bad'
+         ORDER BY qq.sort_order`,
+        [req.courseId, req.courseId]
+    );
+    const { rowToQuestion } = require('../lib/quiz-resolve');
+    quizzes.forEach(quiz => {
+        quiz.questions = rows
+            .filter(row => row.quiz_id === quiz.id)
+            .map(row => ({ ...rowToQuestion(row), itemId: row.item_id }));
+    });
+    const units = await all('SELECT id, name FROM units WHERE course_id = ? ORDER BY sort_order', [req.courseId]);
+    const tasks = await all('SELECT id, name FROM tasks WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
+    res.render('teacher/quiz-list', { user: req.session.user, course: req.course, quizzes, units, tasks });
 });
 
 router.get('/courses/:courseId/quizzes/new', requireCourseOwner, (req, res) => {
@@ -2396,15 +2414,6 @@ router.get('/courses/:courseId/quizzes/:qid/edit', requireCourseOwner, async (re
     const units = await all('SELECT id, name FROM units WHERE course_id = ? ORDER BY sort_order', [req.courseId]);
     const tasks = await all('SELECT id, name FROM tasks WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
     res.render('teacher/quiz-edit', { user: req.session.user, course: req.course, quiz, quizQuestions, units, tasks });
-});
-
-router.get('/courses/:courseId/quizzes/:qid/preview', requireCourseOwner, async (req, res) => {
-    const quizId = parseInt(req.params.qid);
-    const quiz = await get('SELECT id, name FROM quizzes WHERE id = ? AND course_id = ?', [quizId, req.courseId]);
-    if (!quiz) return res.redirect('/courses/' + req.courseId + '/quizzes');
-    const resolveQuizToQuestions = require('../lib/quiz-resolve').resolveQuizToQuestions;
-    const questions = await resolveQuizToQuestions(req.courseId, quizId);
-    res.render('teacher/quiz-preview', { user: req.session.user, course: req.course, quiz, questions });
 });
 
 router.get('/courses/:courseId/quizzes/:qid/export', requireCourseOwner, async (req, res) => {
@@ -2624,7 +2633,11 @@ router.post('/courses/:courseId/quizzes/:qid/items/:itemId/delete', requireCours
     const itemId = parseInt(req.params.itemId);
     const row = await get('SELECT qq.id FROM quiz_questions qq JOIN quizzes q ON qq.quiz_id = q.id WHERE qq.id = ? AND q.course_id = ?', [itemId, req.courseId]);
     if (row) await run('DELETE FROM quiz_questions WHERE id = ?', [itemId]);
-    res.redirect('/courses/' + req.courseId + '/quizzes/' + quizId + '/edit');
+    if (req.body && req.body.from === 'list') {
+        res.redirect('/courses/' + req.courseId + '/quizzes#quiz-' + quizId + '-questions');
+    } else {
+        res.redirect('/courses/' + req.courseId + '/quizzes/' + quizId + '/edit');
+    }
 });
 
 router.post('/courses/:courseId/quizzes/:qid/delete', requireCourseOwner, async (req, res) => {
@@ -3347,101 +3360,94 @@ router.get('/classes/:classId/mastery', requireLogin, requireClassTeacher, async
     const classItem = await get('SELECT id, name FROM classes WHERE id = ?', [classId]);
     if (!classItem) return res.redirect('/classes');
 
-    const students = await all(
-        'SELECT user_id FROM class_members WHERE class_id = ? AND role = ?',
-        [classId, 'student']
-    );
-    if (!students.length) {
-        return res.render('mastery/teacher', {
-            user: req.session.user,
-            classItem,
-            units: []
-        });
-    }
-    const studentIds = students.map(s => s.user_id);
-
     const courseRows = await all(
-        `SELECT DISTINCT cc.course_id, co.name
+        `SELECT DISTINCT co.id, co.name, co.sort_order
          FROM class_courses cc
          JOIN courses co ON cc.course_id = co.id
-         WHERE cc.class_id = ?`,
+         WHERE cc.class_id = ?
+         ORDER BY co.sort_order, co.id`,
         [classId]
     );
-    if (!courseRows.length) {
-        return res.render('mastery/teacher', {
-            user: req.session.user,
-            classItem,
-            units: []
-        });
-    }
-
-    const courseId = courseRows[0].course_id;
 
     const masteryRows = await all(
-        `SELECT tm.task_id, tm.mastery,
-                t.name as task_name, u.id as unit_id, u.name as unit_name, u.sort_order as unit_order, t.sort_order as task_order
+        `SELECT tm.user_id, tm.course_id, tm.task_id, tm.mastery,
+                t.name as task_name, u.id as unit_id, u.name as unit_name
          FROM task_mastery tm
+         JOIN class_courses cc ON cc.course_id = tm.course_id AND cc.class_id = ?
+         JOIN class_members cm ON cm.user_id = tm.user_id AND cm.class_id = cc.class_id
+              AND (cm.role = 'student' OR cm.user_id = ?)
          JOIN tasks t ON tm.task_id = t.id
          LEFT JOIN unit_tasks ut ON ut.task_id = t.id
          LEFT JOIN units u ON ut.unit_id = u.id
-         WHERE tm.course_id = ? AND tm.user_id IN (` + studentIds.map(() => '?').join(',') + `)
-         ORDER BY unit_order, unit_id, task_order, t.id`,
-        [courseId, ...studentIds]
+         ORDER BY u.sort_order, u.id, t.sort_order, t.id`,
+        [classId, req.session.userId]
     );
+    // The signed-in teacher's own scores are shown separately and never count toward class figures.
+    const students = await all(
+        "SELECT user_id FROM class_members WHERE class_id = ? AND role = 'student'",
+        [classId]
+    );
+    const studentIds = new Set(students.map(s => s.user_id));
 
-    const byTask = {};
-    masteryRows.forEach(r => {
-        if (!byTask[r.task_id]) {
-            byTask[r.task_id] = {
-                taskId: r.task_id,
-                taskName: r.task_name,
-                unitId: r.unit_id,
-                unitName: r.unit_name || 'Ungrouped',
-                totalMastery: 0,
-                minMastery: null,
-                maxMastery: null,
-                count: 0
-            };
-        }
-        const t = byTask[r.task_id];
-        const m = r.mastery || 0;
-        t.totalMastery += m;
-        t.minMastery = t.minMastery == null ? m : Math.min(t.minMastery, m);
-        t.maxMastery = t.maxMastery == null ? m : Math.max(t.maxMastery, m);
-        t.count += 1;
-    });
+    const average = values => values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : 0;
+    const allTaskAverages = [];
+    const allOwnScores = [];
 
-    const units = {};
-    let classMasterySum = 0;
-    let classMasteryCount = 0;
-    Object.values(byTask).forEach(t => {
-        const uid = t.unitId || 0;
-        if (!units[uid]) {
-            units[uid] = {
-                id: t.unitId,
-                name: t.unitName || 'Ungrouped',
-                tasks: []
-            };
-        }
-        units[uid].tasks.push({
-            taskId: t.taskId,
-            taskName: t.taskName,
-            avgMastery: t.count ? t.totalMastery / t.count : 0,
-            minMastery: t.minMastery || 0,
-            maxMastery: t.maxMastery || 0,
-            studentCount: t.count
+    const courses = courseRows.map(course => {
+        const byTask = new Map();
+        masteryRows.filter(r => r.course_id === course.id).forEach(r => {
+            if (!byTask.has(r.task_id)) {
+                byTask.set(r.task_id, {
+                    taskName: r.task_name,
+                    unitId: r.unit_id,
+                    unitName: r.unit_name || 'Ungrouped',
+                    // Keyed by student so tasks linked to several units are not double counted.
+                    scores: new Map(),
+                    ownScore: null
+                });
+            }
+            const task = byTask.get(r.task_id);
+            if (studentIds.has(r.user_id)) task.scores.set(r.user_id, r.mastery || 0);
+            if (r.user_id === req.session.userId) task.ownScore = r.mastery || 0;
         });
-        if (t.count > 0) {
-            classMasterySum += t.totalMastery / t.count;
-            classMasteryCount += 1;
-        }
+
+        const units = new Map();
+        const courseTaskAverages = [];
+        const courseOwnScores = [];
+        byTask.forEach((t, taskId) => {
+            const scores = Array.from(t.scores.values());
+            const unitKey = t.unitId || 0;
+            if (!units.has(unitKey)) units.set(unitKey, { id: t.unitId, name: t.unitName, tasks: [] });
+            units.get(unitKey).tasks.push({
+                taskId,
+                taskName: t.taskName,
+                ownMastery: t.ownScore,
+                avgMastery: scores.length ? average(scores) : null,
+                minMastery: scores.length ? Math.min(...scores) : null,
+                maxMastery: scores.length ? Math.max(...scores) : null,
+                studentCount: scores.length
+            });
+            if (scores.length) courseTaskAverages.push(average(scores));
+            if (t.ownScore != null) courseOwnScores.push(t.ownScore);
+        });
+        allTaskAverages.push(...courseTaskAverages);
+        allOwnScores.push(...courseOwnScores);
+
+        return {
+            id: course.id,
+            name: course.name,
+            mastery: courseTaskAverages.length ? average(courseTaskAverages) : null,
+            ownMastery: courseOwnScores.length ? average(courseOwnScores) : null,
+            units: Array.from(units.values())
+        };
     });
 
     res.render('mastery/teacher', {
         user: req.session.user,
         classItem,
-        units: Object.values(units),
-        overallMastery: classMasteryCount > 0 ? classMasterySum / classMasteryCount : 0
+        courses,
+        overallMastery: allTaskAverages.length ? average(allTaskAverages) : null,
+        ownOverallMastery: allOwnScores.length ? average(allOwnScores) : null
     });
 });
 

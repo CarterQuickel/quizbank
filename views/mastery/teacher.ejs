@@ -1,48 +1,70 @@
 <%- include('../partials/teacher-header', { title: 'Class Mastery - ' + classItem.name, user, course: null, breadcrumb: '<a href=\"/classes\">Classes</a> &rarr; ' + classItem.name + ' &rarr; Mastery' }) %>
 <h1>Mastery for <%= classItem.name %></h1>
 
-<%
-  var overallPct = (typeof overallMastery === 'number')
-      ? Math.round((overallMastery || 0) * 100)
-      : 0;
-%>
-<p>
-  Overall class mastery:
-  <strong><%= overallPct %>%</strong>
-</p>
+<% var pct = function(value) { return value == null ? 'No data yet' : Math.round(value * 100) + '%'; }; %>
 
-<% if (!units || units.length === 0) { %>
-<p>No mastery data yet for this class.</p>
+<% if (!courses || courses.length === 0) { %>
+<p>No courses are assigned to this class yet.</p>
 <% } else { %>
-    <% units.forEach(function(u) { %>
-        <section class="mastery-unit">
-            <h2><%= u.name %></h2>
-            <% if (!u.tasks || u.tasks.length === 0) { %>
-                <p><em>No tasks in this unit.</em></p>
-            <% } else { %>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Task</th>
-                        <th>Avg mastery</th>
-                        <th>Min</th>
-                        <th>Max</th>
-                        <th>Students</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <% u.tasks.forEach(function(t) { %>
-                    <tr>
-                        <td><%= t.taskName %></td>
-                        <td><%= Math.round((t.avgMastery || 0) * 100) %>%</td>
-                        <td><%= Math.round((t.minMastery || 0) * 100) %>%</td>
-                        <td><%= Math.round((t.maxMastery || 0) * 100) %>%</td>
-                        <td><%= t.studentCount %></td>
-                    </tr>
-                <% }); %>
-                </tbody>
-            </table>
+    <table>
+        <thead>
+            <tr>
+                <th>Course</th>
+                <th>Your mastery</th>
+                <th>Student average</th>
+            </tr>
+        </thead>
+        <tbody>
+        <% courses.forEach(function(c) { %>
+            <tr>
+                <td><a href="#course-<%= c.id %>"><%= c.name %></a></td>
+                <td><%= pct(c.ownMastery) %></td>
+                <td><%= pct(c.mastery) %></td>
+            </tr>
+        <% }); %>
+            <tr>
+                <td><strong>Overall class mastery</strong></td>
+                <td><strong><%= pct(ownOverallMastery) %></strong></td>
+                <td><strong><%= pct(overallMastery) %></strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <% courses.forEach(function(c) { %>
+        <section class="mastery-course" id="course-<%= c.id %>">
+            <h2><%= c.name %></h2>
+            <% if (c.units.length === 0) { %>
+                <p>No mastery data yet for this course.</p>
             <% } %>
+            <% c.units.forEach(function(u) { %>
+                <section class="mastery-unit">
+                    <h3><%= u.name %></h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Task</th>
+                                <th>Your mastery</th>
+                                <th>Student average</th>
+                                <th>Min</th>
+                                <th>Max</th>
+                                <th>Students</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <% u.tasks.forEach(function(t) { %>
+                            <tr>
+                                <td><%= t.taskName %></td>
+                                <td><%= pct(t.ownMastery) %></td>
+                                <td><%= pct(t.avgMastery) %></td>
+                                <td><%= pct(t.minMastery) %></td>
+                                <td><%= pct(t.maxMastery) %></td>
+                                <td><%= t.studentCount %></td>
+                            </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </section>
+            <% }); %>
         </section>
     <% }); %>
 <% } %>
@@ -50,4 +72,3 @@
 <p><a href="/classes" class="btn btn-secondary">Back to classes</a></p>
 
 <%- include('../partials/footer') %>
-

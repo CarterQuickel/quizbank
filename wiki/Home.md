@@ -119,11 +119,11 @@ Questions marked **bad** are left out of quizzes, progress tests, overall tests,
 2. Open the quiz and add questions from a course, unit, or task.
 3. Choose **All questions** or **Random N**. Questions are copied into the quiz at that moment, so later changes to the bank do not automatically change an existing quiz.
 4. Drag questions to reorder them.
-5. Use **Preview** to see the quiz as students will see it.
+5. On the quiz list, open a quiz and expand **Questions** to preview every question and its correct answer (✓). **Remove** takes a question out of that quiz only; it stays in the question bank. **Add questions** in the same dropdown adds more without leaving the list.
 
 From the quiz list you can also export:
 
-- **QTI** for many learning platforms
+- **Blackboard/Schoology QTI** for Blackboard, Schoology, and other platforms that accept QTI
 - **Kahoot XLSX**
 - **Gimkit CSV**
 - **Blooket CSV**
@@ -142,6 +142,8 @@ Classes come from Formbar. You do not create them inside QuizBank.
 5. **Assign a quiz** if you want students to take a specific quiz.
 
 On the class page you can also open each student and check their mastery by course.
+
+The **Class mastery** page lists every course assigned to the class with your own mastery and the student average, followed by the overall figures across all of them. Your own scores are not counted in the student average. Below that, each course is broken down by unit and task.
 
 - Opening **Classes** syncs class names from Formbar. Any class you no longer teach or that no longer exists in Formbar is shown with a strikethrough (`Archived`) so you can still open and review it for archive purposes.
 - Opening **Manage** on a class syncs the roster from Formbar. Students who are no longer in the class are shown with a strikethrough (`No longer in class`) and moved to the bottom of the student list so their past mastery data remains accessible.

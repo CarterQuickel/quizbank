@@ -60,6 +60,10 @@
                 >
                     🗐
                 </button>
+                <span class="dashboard-list-icon" aria-hidden="true">▤</span>
+                <div class="dashboard-class-heading">
+                    <h3><%= c.name %></h3>
+                </div>
                 <button
                     type="button"
                     class="formbar-poll-btn"
@@ -71,16 +75,6 @@
                 >
                     <img src="/images/formbar.png" alt="Formbar poll" width="20" height="20" />
                 </button>
-                <span class="dashboard-list-icon" aria-hidden="true">▤</span>
-                <div class="dashboard-class-heading">
-                    <h3><%= c.name %></h3>
-                    <span class="dashboard-class-meta">
-                        <%= c.taskCount %> task<%= c.taskCount === 1 ? '' : 's' %>
-                        · <%= c.unitCount %> unit<%= c.unitCount === 1 ? '' : 's' %>
-                        · <%= c.quizCount %> quiz<%= c.quizCount === 1 ? '' : 'zes' %>
-                        · <%= c.goodQuestionCount %> question<%= c.goodQuestionCount === 1 ? '' : 's' %>
-                    </span>
-                </div>
                 <span class="dashboard-class-chevron" aria-hidden="true"></span>
             </summary>
 
@@ -96,15 +90,15 @@
                 <div class="course-import-export" style="margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                     <img src="/images/excel.png" alt="Excel" width="40" height="40" />
                     <div>
-                        <a href="/courses/<%= c.id %>/import" class="btn btn-small btn-secondary">Import from Excel/CSV</a>
-                        <a href="/courses/<%= c.id %>/export-template" class="btn btn-small btn-secondary">Export to Excel</a>
+                        <a href="/courses/<%= c.id %>/import" class="btn btn-small btn-excel">▼ Import from Excel/CSV</a>
+                        <a href="/courses/<%= c.id %>/export-template" class="btn btn-small btn-excel">▲ Export to Excel</a>
                     </div>
                 </div>
 
                 <form method="post" action="/courses/<%= c.id %>" class="course-edit-form">
-                    <div class="field-row">
-                        <label>Name <input type="text" name="name" value="<%= c.name %>" required /></label>
-                        <button type="submit" class="btn btn-small">Save</button>
+                    <div class="field-row" style="display: flex; align-items: center;">
+                        <label><input type="text" name="name" value="<%= c.name %>" required /></label>
+                        <button type="submit" class="btn btn-small save" title="Save">Save</button>
                     </div>
                     <!-- <label style="margin-top: 0.5rem;"><input type="checkbox" name="is_public" value="1" <%= c.is_public ? 'checked' : '' %> /> Public</label> -->
                 </form>

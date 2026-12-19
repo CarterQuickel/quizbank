@@ -32,6 +32,7 @@
 *::before,
 *::after {
     box-sizing: border-box;
+    transition: all 0.2s ease !important;
 }
 
 body {
@@ -1493,6 +1494,13 @@ form input[type="checkbox"] {
     text-transform: uppercase;
 }
 
+.btn.save {
+    padding: 0.4rem 0.6rem !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .btn:hover {
     background: var(--color-primary-hover);
 }
@@ -1757,11 +1765,6 @@ ul.links a:hover {
 
 .course-content .course-edit-form {
     margin: 0 0 0.75rem 0;
-}
-
-.course-content .course-edit-form .btn {
-    margin-right: 0.5rem;
-    margin-top: 0.5rem;
 }
 
 .course-tiles {

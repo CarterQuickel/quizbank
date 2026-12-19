@@ -15,6 +15,10 @@
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
+* {
+    transition: all 0.2s ease !important;
+}
+
 /* Accents */
 body.accent-forest {
     --color-bright: #0d7a5c;
@@ -616,6 +620,10 @@ form label.tile {
     border-color: var(--color-border);
 }
 
+#generate-btn {
+    background: linear-gradient(110deg, var(--qarma-gradient-hover-a), var(--qarma-gradient-hover-b));
+}
+
 .ai-reply {
     white-space: pre-wrap;
 }
@@ -761,4 +769,97 @@ body.reduce-motion *::after {
 .dashboard-hero-actions .btn.btn-secondary {
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
+}
+
+.course-import-export .btn.btn-excel {
+    background: linear-gradient(135deg, #21a366, #107c41 50%, #0b4f30);
+    color: #fff;
+    border: 0;
+}
+
+.course-import-export .btn.btn-excel:hover {
+    background: linear-gradient(135deg, #1b8a56, #0d6b37 50%, #083d25);
+    color: #fff;
+}
+
+/* Quiz exports: logo on the left of each button, in the brand's colour */
+.course-import-export.quiz-exports {
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    margin: 0.75rem 0;
+}
+
+.quiz-export {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.quiz-export img {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: #fff;
+    object-fit: cover;
+}
+
+/* The Kahoot logo fills its file edge to edge, so it needs its own breathing room */
+.quiz-export img[src$="kahoot.png"] {
+    padding: 5px;
+    object-fit: contain;
+}
+
+.course-import-export .btn.btn-schoology,
+.course-import-export .btn.btn-kahoot,
+.course-import-export .btn.btn-gimkit,
+.course-import-export .btn.btn-blooket {
+    color: #fff;
+    border: 0;
+}
+
+/* :hover is listed too, or the general .btn hover rule paints these green */
+.course-import-export .btn.btn-schoology,
+.course-import-export .btn.btn-schoology:hover {
+    background: linear-gradient(135deg, #1b86c8, #0b6aa8 50%, #07476f);
+}
+
+.course-import-export .btn.btn-kahoot,
+.course-import-export .btn.btn-kahoot:hover {
+    background: linear-gradient(135deg, #6b2fb0, #46178f 50%, #2f0f63);
+}
+
+.course-import-export .btn.btn-gimkit,
+.course-import-export .btn.btn-gimkit:hover {
+    background: linear-gradient(135deg, #7a3bb5, #561b91 50%, #3a1163);
+}
+
+.course-import-export .btn.btn-blooket,
+.course-import-export .btn.btn-blooket:hover {
+    background: linear-gradient(135deg, #0a9fb0, #087f8c 50%, #055861);
+}
+
+.course-import-export .btn.btn-schoology:hover,
+.course-import-export .btn.btn-kahoot:hover,
+.course-import-export .btn.btn-gimkit:hover,
+.course-import-export .btn.btn-blooket:hover {
+    filter: brightness(1.12);
+    color: #fff;
+}
+
+/* Question dropdown inside each card on the quizzes page */
+.quiz-questions {
+    margin: 0 0 0.75rem 0;
+}
+
+.quiz-questions > summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.quiz-questions ol > li {
+    margin-top: 0.75rem;
+}
+
+.quiz-question-body {
+    overflow-wrap: anywhere;
 }
