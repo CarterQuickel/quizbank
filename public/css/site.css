@@ -1276,6 +1276,19 @@ form input[type="checkbox"] {
     margin-top: 1rem;
 }
 
+.add-new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px dotted var(--color-forest-green);
+    font-weight: bold;
+    border-radius: 10px;
+    text-decoration: none;
+    width: 100%;
+    background-color: #0956411a;
+    min-height: max(18rem, calc(100vh - 14rem));
+}
+
 /* Field row: input takes remaining width, button inline */
 .field-row {
     display: flex;
