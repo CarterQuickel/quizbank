@@ -931,6 +931,7 @@ body.nav-open {
 
 .dashboard-detail-list li {
     padding: 0.2rem 0;
+    list-style: none;
 }
 
 .dashboard-detail-list a,
@@ -996,7 +997,7 @@ body.nav-open {
 
 .dashboard-unit-content h5 {
     margin: 0;
-    color: var(--color-forest-green);
+    color: black !important;
     font-size: 0.92rem;
 }
 
@@ -1695,6 +1696,12 @@ ul.links a:hover {
     margin-bottom: 0.5rem;
 }
 
+.quiz-list-content li {
+    margin-bottom: 0.5rem;
+    list-style: none;
+    font-weight: 700;
+}
+
 .unit-content h3:first-child,
 .course-content h3:first-child,
 .vocab-content h3:first-child,
@@ -1919,4 +1926,95 @@ ul.links a:hover {
     font-family: Arial, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     font-weight: 400;
     color: var(--color-text-muted);
+}
+/* Class dropdown content (matches dashboard cards) */
+.dashboard-class-content {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-top: 1px solid var(--color-border-muted);
+}
+
+.dashboard-class-section {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card, #fff);
+}
+
+.dashboard-class-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--color-border-muted);
+    background: var(--color-soft, #fbfdfb);
+    color: var(--color-link, var(--color-forest-green));
+    font-size: 0.95rem;
+}
+
+.dashboard-class-section-title span {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 7px;
+    background: var(--color-tint, #eaf5ee);
+    font-size: 0.8rem;
+}
+
+.dashboard-class-courses {
+    padding: 0.4rem 0.85rem;
+}
+
+.dashboard-class-courses li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border-muted);
+}
+
+.dashboard-class-courses li:last-child {
+    border-bottom: 0;
+}
+
+.dashboard-class-courses li .btn {
+    margin-left: auto;
+}
+
+.dashboard-class-courses .class-role {
+    display: inline-flex;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+}
+
+.dashboard-class-focus {
+    margin: 0;
+    padding: 0.65rem 0.85rem;
+    border-top: 1px solid var(--color-border-muted);
+    background: var(--color-soft, #fbfdfb);
+}
+
+.dashboard-class-focus label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.9rem;
+}
+
+.dashboard-class-section table {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.dashboard-class-section .dashboard-detail-empty {
+    padding: 0.85rem;
 }

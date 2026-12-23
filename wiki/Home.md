@@ -56,7 +56,7 @@ A good order to build a course is: **tasks first**, then units, vocabulary, ques
 1. Open **My Courses**.
 2. Click **Create a course** and give it a name.
 3. Optionally mark the course **Public** so other tools can list it through the API.
-4. Click **Manage** to go straight to the course's tasks, or open the course card to see Tasks, Units, Vocabulary, Quizzes, Questions, Import, and Export.
+4. Click **Open course editor** on the course card. The editor is one page with a grid of tiles (Tasks, Units, Vocabulary, Questions, Quizzes, Qarma, Import & export, Settings). Each tile opens a window where you add, edit, reorder (▲ ▼), and delete that part of the course without leaving the page. In the Tasks window, **Questions** jumps straight to that task's question list.
 
 You can rename a course from that card, drag the ⋮⋮ handle to reorder courses, or delete the course if you no longer need it. Deleting a course also deletes its units, tasks, vocab, questions, and quizzes.
 
@@ -133,15 +133,15 @@ From the quiz list you can also export:
 Classes come from Formbar. You do not create them inside QuizBank.
 
 1. Open **Classes**.
-2. Find a class you teach and click **Manage**.
-3. **Assign a course** so students can see mastery and take practice tests.
+2. Find a class you teach and click **Manage**. This opens the class editor, a grid of tiles (**Courses**, **Quizzes**, **Students**) that each open a pop-up panel.
+3. In **Courses**, **assign a course** so students can see mastery and take practice tests.
 4. Optionally set **Mastery intensity** for that course:
    - Relaxed — shorter recent-attempt window
    - Standard — default
    - Intense — longer window, so mastery is harder to keep high
-5. **Assign a quiz** if you want students to take a specific quiz.
+5. In **Quizzes**, **assign a quiz** if you want students to take a specific quiz.
 
-On the class page you can also open each student and check their mastery by course.
+In **Courses** you can also set a course as the class's focused course. In **Students** you can open each student and check their mastery by course.
 
 The **Class mastery** page lists every course assigned to the class with your own mastery and the student average, followed by the overall figures across all of them. Your own scores are not counted in the student average. Below that, each course is broken down by unit and task.
 

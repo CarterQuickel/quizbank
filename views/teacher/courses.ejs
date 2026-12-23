@@ -80,12 +80,13 @@
 
             <div class="course-content">
                 <nav class="course-tiles" aria-label="<%= c.name %> sections">
-                    <a class="course-tile" href="/courses/<%= c.id %>/tasks"><strong><%= c.taskCount %></strong>Tasks</a>
-                    <a class="course-tile" href="/courses/<%= c.id %>/units"><strong><%= c.unitCount %></strong>Units</a>
-                    <a class="course-tile" href="/courses/<%= c.id %>/vocab"><strong><%= c.vocabCount %></strong>Vocabulary</a>
-                    <a class="course-tile" href="/courses/<%= c.id %>/quizzes"><strong><%= c.quizCount %></strong>Quizzes</a>
-                    <a class="course-tile qarma" href="/courses/<%= c.id %>/questions"><strong><%= c.goodQuestionCount %></strong>✦ Questions</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/edit#tasks"><strong><%= c.taskCount %></strong>Tasks</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/edit#units"><strong><%= c.unitCount %></strong>Units</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/edit#vocab"><strong><%= c.vocabCount %></strong>Vocabulary</a>
+                    <a class="course-tile" href="/courses/<%= c.id %>/edit#quizzes"><strong><%= c.quizCount %></strong>Quizzes</a>
+                    <a class="course-tile qarma" href="/courses/<%= c.id %>/edit#questions"><strong><%= c.goodQuestionCount %></strong>✦ Questions</a>
                 </nav>
+                <p style="margin-top: 1rem;"><a href="/courses/<%= c.id %>/edit" class="btn">Open course editor</a></p>
 
                 <div class="course-import-export" style="margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                     <img src="/images/excel.png" alt="Excel" width="40" height="40" />

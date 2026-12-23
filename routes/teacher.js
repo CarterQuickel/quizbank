@@ -3,7 +3,7 @@ const { get, all, run } = require('../lib/db');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
-const { syncClassesForUser, syncClassStudents } = require('../lib/formbar-classes');
+const { syncClassesForUser } = require('../lib/formbar-classes');
 const { createPollFromQuestionForUser } = require('../lib/formbar-polls');
 const {
     getOrCreateActiveAttempt,
@@ -91,6 +91,17 @@ router.use('/courses', (req, res, next) => {
     if (req.method === 'POST' && /^\/\d+\/progress-test/.test(req.path)) return next();
     if (req.method === 'POST' && /^\/\d+\/overall-test/.test(req.path)) return next();
     return requireTeacher(req, res, next);
+});
+
+// Single-page course editor: page shell + JSON endpoints
+router.use('/courses/:courseId/editor', require('./course-editor'));
+
+router.get('/courses/:courseId/edit', requireCourseOwner, (req, res) => {
+    res.render('teacher/course-editor', {
+        user: req.session.user,
+        course: req.course,
+        timeOptions: [15, 30, 60]
+    });
 });
 
 router.get('/courses', requireTeacher, async (req, res) => {
@@ -1391,24 +1402,12 @@ router.get('/courses/:courseId/questions/search', requireCourseOwner, async (req
     res.json(rows || []);
 });
 
-router.get('/courses/:courseId/tasks', requireCourseOwner, async (req, res) => {
-    const tasks = await all(
-        'SELECT id, name, target, description, task_number, sort_order FROM tasks WHERE course_id = ? ORDER BY sort_order, id',
-        [req.courseId]
-    );
-    if (tasks.length > 0) {
-        const taskIds = tasks.map(t => t.id);
-        const placeholders = taskIds.map(() => '?').join(',');
-        const counts = await all('SELECT task_id, COUNT(*) as c FROM questions WHERE task_id IN (' + placeholders + ') GROUP BY task_id', taskIds);
-        const countByTask = {};
-        counts.forEach(r => { countByTask[r.task_id] = r.c; });
-        tasks.forEach(t => { t.questionCount = countByTask[t.id] || 0; });
-    }
-    res.render('teacher/task-list', { user: req.session.user, course: req.course, tasks });
+router.get('/courses/:courseId/tasks', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#tasks');
 });
 
 router.get('/courses/:courseId/tasks/new', requireCourseOwner, (req, res) => {
-    res.render('teacher/task-form', { user: req.session.user, course: req.course, task: null });
+    res.redirect('/courses/' + req.courseId + '/edit#tasks');
 });
 
 router.post('/courses/:courseId/tasks', requireCourseOwner, async (req, res) => {
@@ -1423,33 +1422,8 @@ router.post('/courses/:courseId/tasks', requireCourseOwner, async (req, res) => 
     res.redirect('/courses/' + req.courseId + '/tasks/' + row.id);
 });
 
-router.get('/courses/:courseId/tasks/:tid', requireCourseOwner, async (req, res) => {
-    const taskId = parseInt(req.params.tid);
-    const task = await get(
-        'SELECT id, name, target, description, task_number, sort_order FROM tasks WHERE id = ? AND course_id = ?',
-        [taskId, req.courseId]
-    );
-    if (!task) return res.redirect('/courses/' + req.courseId + '/tasks');
-    const questions = await all(
-        "SELECT id, prompt, correct_answer, correct_index, answers, time FROM questions WHERE task_id = ? AND COALESCE(quality, '') != 'bad' ORDER BY id",
-        [taskId]
-    );
-    const questionsParsed = questions.map(q => ({ ...q, answers: typeof q.answers === 'string' ? JSON.parse(q.answers) : q.answers }));
-    const [bankTasks, bankUnits, unitLinks] = await Promise.all([
-        all(
-            `SELECT t.id, t.name, t.task_number, t.sort_order,
-                    (SELECT COUNT(*) FROM questions q WHERE q.task_id = t.id AND COALESCE(q.quality, '') != 'bad') AS question_count,
-                    (SELECT AVG(mastery) FROM task_mastery tm WHERE tm.task_id = t.id AND tm.course_id = t.course_id) AS mastery
-             FROM tasks t WHERE t.course_id = ? ORDER BY t.sort_order, t.id`,
-            [req.courseId]
-        ),
-        all('SELECT id, name FROM units WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]),
-        all('SELECT ut.unit_id, ut.task_id FROM unit_tasks ut JOIN units u ON u.id = ut.unit_id WHERE u.course_id = ?', [req.courseId])
-    ]);
-    bankTasks.forEach((t) => {
-        t.unitIds = unitLinks.filter((link) => link.task_id === t.id).map((link) => link.unit_id);
-    });
-    res.render('teacher/task-edit', { user: req.session.user, course: req.course, task, questions: questionsParsed, bankTasks, bankUnits });
+router.get('/courses/:courseId/tasks/:tid', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#tasks');
 });
 
 router.post('/courses/:courseId/tasks/:tid', requireCourseOwner, async (req, res) => {
@@ -1523,8 +1497,7 @@ router.post('/courses/:courseId/tasks/:tid/delete', requireCourseOwner, async (r
 });
 
 router.get('/courses/:courseId/tasks/:tid/questions/new', requireCourseOwner, (req, res) => {
-    const taskId = parseInt(req.params.tid);
-    res.render('teacher/question-form', { user: req.session.user, course: req.course, taskId, question: null, timeOptions: [15, 30, 60] });
+    res.redirect('/courses/' + req.courseId + '/edit#questions');
 });
 
 router.post('/courses/:courseId/tasks/:tid/questions', requireCourseOwner, async (req, res) => {
@@ -1967,46 +1940,12 @@ router.post('/courses/:courseId/overall-test', requireLogin, async (req, res) =>
     }
 });
 
-router.get('/courses/:courseId/units', requireCourseOwner, async (req, res) => {
-    const units = await all('SELECT id, name, sort_order FROM units WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    const allTasks = await all('SELECT id, name FROM tasks WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    const allVocab = await all('SELECT id, term, definition FROM vocab_terms WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    if (units.length === 0) {
-        return res.render('teacher/unit-list', { user: req.session.user, course: req.course, units: [], allTasks, allVocab });
-    }
-    const unitIds = units.map(u => u.id);
-    const placeholders = unitIds.map(() => '?').join(',');
-    const unitTasksRows = await all(
-        'SELECT ut.unit_id, ut.task_id, ut.sort_order, t.name, t.sort_order AS task_sort_order FROM unit_tasks ut JOIN tasks t ON ut.task_id = t.id WHERE ut.unit_id IN (' + placeholders + ') ORDER BY ut.unit_id, ut.sort_order',
-        unitIds
-    );
-    const unitVocabRows = await all(
-        'SELECT uv.unit_id, uv.vocab_term_id, uv.sort_order, v.term, v.definition FROM unit_vocab uv JOIN vocab_terms v ON uv.vocab_term_id = v.id WHERE uv.unit_id IN (' + placeholders + ') ORDER BY uv.unit_id, uv.sort_order',
-        unitIds
-    );
-    const unitTasksByUnit = {};
-    const unitVocabByUnit = {};
-    unitIds.forEach(id => { unitTasksByUnit[id] = []; unitVocabByUnit[id] = []; });
-    unitTasksRows.forEach(r => { unitTasksByUnit[r.unit_id].push({ task_id: r.task_id, sort_order: r.sort_order, name: r.name, task_sort_order: r.task_sort_order }); });
-    unitVocabRows.forEach(r => { unitVocabByUnit[r.unit_id].push({ vocab_term_id: r.vocab_term_id, sort_order: r.sort_order, term: r.term, definition: r.definition }); });
-    const unitsWithDetails = units.map(u => ({
-        ...u,
-        unitTasks: unitTasksByUnit[u.id] || [],
-        unitVocab: unitVocabByUnit[u.id] || [],
-        inUnitTaskIds: new Set((unitTasksByUnit[u.id] || []).map(t => t.task_id)),
-        inUnitVocabIds: new Set((unitVocabByUnit[u.id] || []).map(v => v.vocab_term_id))
-    }));
-    const unitsWithAvailable = unitsWithDetails.map(u => ({
-        ...u,
-        allTasksAvailable: allTasks.filter(t => !u.inUnitTaskIds.has(t.id)),
-        allVocabAvailable: allVocab.filter(v => !u.inUnitVocabIds.has(v.id))
-    }));
-    const unitsForView = unitsWithAvailable.map(({ inUnitTaskIds, inUnitVocabIds, ...u }) => u);
-    res.render('teacher/unit-list', { user: req.session.user, course: req.course, units: unitsForView, allTasks, allVocab });
+router.get('/courses/:courseId/units', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#units');
 });
 
 router.get('/courses/:courseId/units/new', requireCourseOwner, (req, res) => {
-    res.render('teacher/unit-form', { user: req.session.user, course: req.course, unit: null });
+    res.redirect('/courses/' + req.courseId + '/edit#units');
 });
 
 router.post('/courses/:courseId/units', requireCourseOwner, async (req, res) => {
@@ -2019,7 +1958,7 @@ router.post('/courses/:courseId/units', requireCourseOwner, async (req, res) => 
 });
 
 router.get('/courses/:courseId/units/:uid', requireCourseOwner, (req, res) => {
-    res.redirect('/courses/' + req.courseId + '/units#unit-' + req.params.uid);
+    res.redirect('/courses/' + req.courseId + '/edit#units');
 });
 
 router.post('/courses/:courseId/units/:uid', requireCourseOwner, async (req, res) => {
@@ -2078,13 +2017,12 @@ router.post('/courses/:courseId/units/:uid/vocab/:vocabTermId/remove', requireCo
     res.redirect('/courses/' + req.courseId + '/units#unit-' + unitId);
 });
 
-router.get('/courses/:courseId/vocab', requireCourseOwner, async (req, res) => {
-    const terms = await all('SELECT id, term, definition, sort_order FROM vocab_terms WHERE course_id = ? ORDER BY term COLLATE NOCASE', [req.courseId]);
-    res.render('teacher/vocab-list', { user: req.session.user, course: req.course, terms });
+router.get('/courses/:courseId/vocab', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#vocab');
 });
 
 router.get('/courses/:courseId/vocab/new', requireCourseOwner, (req, res) => {
-    res.render('teacher/vocab-form', { user: req.session.user, course: req.course, term: null });
+    res.redirect('/courses/' + req.courseId + '/edit#vocab');
 });
 
 router.post('/courses/:courseId/vocab', requireCourseOwner, async (req, res) => {
@@ -2095,11 +2033,8 @@ router.post('/courses/:courseId/vocab', requireCourseOwner, async (req, res) => 
     res.redirect('/courses/' + req.courseId + '/vocab');
 });
 
-router.get('/courses/:courseId/vocab/:vid/edit', requireCourseOwner, async (req, res) => {
-    const vid = parseInt(req.params.vid);
-    const term = await get('SELECT id, term, definition FROM vocab_terms WHERE id = ? AND course_id = ?', [vid, req.courseId]);
-    if (!term) return res.redirect('/courses/' + req.courseId + '/vocab');
-    res.render('teacher/vocab-form', { user: req.session.user, course: req.course, term });
+router.get('/courses/:courseId/vocab/:vid/edit', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#vocab');
 });
 
 router.post('/courses/:courseId/vocab/:vid', requireCourseOwner, async (req, res) => {
@@ -2362,31 +2297,12 @@ router.post('/courses/:courseId/questions/generate', requireCourseOwner, questio
     }
 });
 
-router.get('/courses/:courseId/quizzes', requireCourseOwner, async (req, res) => {
-    const quizzes = await all('SELECT id, name, sort_order, created_at FROM quizzes WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    const rows = await all(
-        `SELECT qq.id AS item_id, qq.quiz_id, q.id, q.prompt, q.correct_answer, q.correct_index, q.answers, q.time
-         FROM quiz_questions qq
-         JOIN quizzes z ON qq.quiz_id = z.id
-         JOIN questions q ON qq.question_id = q.id
-         JOIN tasks t ON q.task_id = t.id
-         WHERE z.course_id = ? AND t.course_id = ? AND COALESCE(q.quality, '') != 'bad'
-         ORDER BY qq.sort_order`,
-        [req.courseId, req.courseId]
-    );
-    const { rowToQuestion } = require('../lib/quiz-resolve');
-    quizzes.forEach(quiz => {
-        quiz.questions = rows
-            .filter(row => row.quiz_id === quiz.id)
-            .map(row => ({ ...rowToQuestion(row), itemId: row.item_id }));
-    });
-    const units = await all('SELECT id, name FROM units WHERE course_id = ? ORDER BY sort_order', [req.courseId]);
-    const tasks = await all('SELECT id, name FROM tasks WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    res.render('teacher/quiz-list', { user: req.session.user, course: req.course, quizzes, units, tasks });
+router.get('/courses/:courseId/quizzes', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#quizzes');
 });
 
 router.get('/courses/:courseId/quizzes/new', requireCourseOwner, (req, res) => {
-    res.render('teacher/quiz-form', { user: req.session.user, course: req.course, quiz: null });
+    res.redirect('/courses/' + req.courseId + '/edit#quizzes');
 });
 
 router.post('/courses/:courseId/quizzes', requireCourseOwner, async (req, res) => {
@@ -2398,22 +2314,8 @@ router.post('/courses/:courseId/quizzes', requireCourseOwner, async (req, res) =
     res.redirect('/courses/' + req.courseId + '/quizzes/' + row.id + '/edit');
 });
 
-router.get('/courses/:courseId/quizzes/:qid/edit', requireCourseOwner, async (req, res) => {
-    const quizId = parseInt(req.params.qid);
-    const quiz = await get('SELECT id, name FROM quizzes WHERE id = ? AND course_id = ?', [quizId, req.courseId]);
-    if (!quiz) return res.redirect('/courses/' + req.courseId + '/quizzes');
-    const quizQuestions = await all(
-        `SELECT qq.id, qq.question_id, qq.sort_order, q.prompt
-         FROM quiz_questions qq
-         JOIN questions q ON qq.question_id = q.id
-         JOIN tasks t ON q.task_id = t.id
-         WHERE qq.quiz_id = ? AND t.course_id = ?
-         ORDER BY qq.sort_order`,
-        [quizId, req.courseId]
-    );
-    const units = await all('SELECT id, name FROM units WHERE course_id = ? ORDER BY sort_order', [req.courseId]);
-    const tasks = await all('SELECT id, name FROM tasks WHERE course_id = ? ORDER BY sort_order, id', [req.courseId]);
-    res.render('teacher/quiz-edit', { user: req.session.user, course: req.course, quiz, quizQuestions, units, tasks });
+router.get('/courses/:courseId/quizzes/:qid/edit', requireCourseOwner, (req, res) => {
+    res.redirect('/courses/' + req.courseId + '/edit#quizzes');
 });
 
 router.get('/courses/:courseId/quizzes/:qid/export', requireCourseOwner, async (req, res) => {
@@ -2795,6 +2697,8 @@ async function requireClassMember(req, res, next) {
     next();
 }
 
+router.use('/classes/:classId/editor', requireLogin, require('./class-editor'));
+
 router.get('/classes/:classId', requireLogin, requireClassTeacher, async (req, res) => {
     const classId = parseInt(req.params.classId);
     const userId = req.session.userId;
@@ -2807,192 +2711,10 @@ router.get('/classes/:classId', requireLogin, requireClassTeacher, async (req, r
     );
     const isArchivedClass = teacherMembership ? teacherMembership.is_active === 0 : false;
 
-    if (classItem.formbar_class_id) {
-        await syncClassStudents(classId, classItem.formbar_class_id);
-    }
-
-    const courses = await all(
-        'SELECT id, name FROM courses WHERE owner_id = ? ORDER BY sort_order, id',
-        [userId]
-    );
-    const assignedCourses = await all(
-        "SELECT course_id, COALESCE(mastery_intensity, 'standard') as mastery_intensity FROM class_courses WHERE class_id = ?",
-        [classId]
-    );
-    const assignedCourseIds = new Set(assignedCourses.map(r => r.course_id));
-    const masteryIntensityByCourse = {};
-    assignedCourses.forEach(r => {
-        masteryIntensityByCourse[r.course_id] = (r.mastery_intensity || 'standard').toLowerCase();
-    });
-
-    const quizzes = await all(
-        `SELECT q.id, q.name, q.course_id
-         FROM quizzes q
-         JOIN courses c ON q.course_id = c.id
-         WHERE c.owner_id = ?
-         ORDER BY q.course_id, q.sort_order, q.id`,
-        [userId]
-    );
-    const assignedQuizzes = await all(
-        'SELECT quiz_id FROM class_quizzes WHERE class_id = ?',
-        [classId]
-    );
-    const assignedQuizIds = new Set(assignedQuizzes.map(r => r.quiz_id));
-
-    // Build per-student mastery overview for this class across all assigned courses
-    const students = await all(
-        `SELECT u.id, u.username, u.formbar_id, cm.is_active
-         FROM class_members cm
-         JOIN users u ON u.id = cm.user_id
-         WHERE cm.class_id = ? AND cm.role = 'student'
-         ORDER BY cm.is_active DESC, u.username COLLATE NOCASE`,
-        [classId]
-    );
-
-    let studentMastery = [];
-    if (students.length && assignedCourseIds.size > 0) {
-        const courseIds = Array.from(assignedCourseIds);
-        const studentIds = students.map(s => s.id);
-
-        const coursePlaceholders = courseIds.map(() => '?').join(',');
-        const studentPlaceholders = studentIds.map(() => '?').join(',');
-
-        // Precompute total task counts per course so overall mastery can
-        // be based on all tasks, not just those with mastery records.
-        const allTasks = await all(
-            `SELECT id, course_id
-             FROM tasks
-             WHERE course_id IN (${coursePlaceholders})
-             ORDER BY course_id, sort_order, id`,
-            courseIds
-        );
-        const tasksByCourse = {};
-        (allTasks || []).forEach(r => {
-            if (!tasksByCourse[r.course_id]) tasksByCourse[r.course_id] = 0;
-            tasksByCourse[r.course_id] += 1;
-        });
-
-        // Map course_id -> name for display
-        const courseMeta = {};
-        (courses || []).forEach(c => {
-            if (assignedCourseIds.has(c.id)) {
-                courseMeta[c.id] = { id: c.id, name: c.name };
-            }
-        });
-
-        const masteryRows = await all(
-            `SELECT tm.user_id, tm.course_id, tm.task_id, tm.mastery,
-                    t.name as task_name, u.id as unit_id, u.name as unit_name,
-                    u.sort_order as unit_order, t.sort_order as task_order
-             FROM task_mastery tm
-             JOIN tasks t ON tm.task_id = t.id
-             LEFT JOIN unit_tasks ut ON ut.task_id = t.id
-             LEFT JOIN units u ON ut.unit_id = u.id
-             WHERE tm.course_id IN (${coursePlaceholders})
-               AND tm.user_id IN (${studentPlaceholders})
-             ORDER BY tm.user_id, tm.course_id, unit_order, unit_id, task_order, t.id`,
-            [...courseIds, ...studentIds]
-        );
-
-        const byStudent = {};
-        (masteryRows || []).forEach(r => {
-            if (!byStudent[r.user_id]) {
-                byStudent[r.user_id] = {
-                    courses: {}
-                };
-            }
-            const s = byStudent[r.user_id];
-            if (!s.courses[r.course_id]) {
-                s.courses[r.course_id] = {
-                    id: r.course_id,
-                    name: (courseMeta[r.course_id] && courseMeta[r.course_id].name) || ('Course ' + r.course_id),
-                    units: {},
-                    totalMastery: 0,
-                    masteryCount: 0
-                };
-            }
-            const c = s.courses[r.course_id];
-            const unitId = r.unit_id || 0;
-            const unitName = r.unit_name || 'Ungrouped';
-            if (!c.units[unitId]) {
-                c.units[unitId] = {
-                    id: r.unit_id,
-                    name: unitName,
-                    tasks: []
-                };
-            }
-            const u = c.units[unitId];
-            const m = typeof r.mastery === 'number' ? r.mastery : 0;
-            u.tasks.push({
-                taskId: r.task_id,
-                taskName: r.task_name,
-                mastery: m,
-                attempts: null,
-                taskOrder: r.task_order
-            });
-            c.totalMastery += m;
-            c.masteryCount += 1;
-        });
-
-        studentMastery = students.map(st => {
-            const s = byStudent[st.id];
-            const coursesForStudent = [];
-            let totalMasteryAll = 0;
-            let totalTasksAll = 0;
-
-            if (s && s.courses) {
-                Object.values(s.courses).forEach(c => {
-                    const courseTaskCount = tasksByCourse[c.id] || c.masteryCount || 0;
-                    const courseOverall =
-                        c.totalMastery > 0 && courseTaskCount > 0
-                            ? c.totalMastery / courseTaskCount
-                            : 0;
-                    coursesForStudent.push({
-                        id: c.id,
-                        name: c.name,
-                        overallMastery: courseOverall,
-                        units: Object.values(c.units)
-                    });
-                    totalMasteryAll += c.totalMastery;
-                    totalTasksAll += courseTaskCount;
-                });
-            }
-
-            const overall =
-                totalTasksAll > 0 && totalMasteryAll > 0
-                    ? totalMasteryAll / totalTasksAll
-                    : 0;
-
-            return {
-                id: st.id,
-                name: st.username,
-                overallMastery: overall,
-                courses: coursesForStudent,
-                formbarId: st.formbar_id,
-                isActive: st.is_active !== 0
-            };
-        });
-    } else {
-        studentMastery = students.map(st => ({
-            id: st.id,
-            name: st.username,
-            overallMastery: 0,
-            courses: [],
-            formbarId: st.formbar_id,
-            isActive: st.is_active !== 0
-        }));
-    }
-
     res.render('classes/manage', {
         user: req.session.user,
         classItem,
-        isArchivedClass,
-        courses,
-        assignedCourseIds,
-        masteryIntensityByCourse,
-        quizzes,
-        assignedQuizIds,
-        studentMastery
+        isArchivedClass
     });
 });
 

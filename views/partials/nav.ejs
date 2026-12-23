@@ -60,11 +60,11 @@
                     <a class="course-link" href="/courses#course-<%= navCourse.id %>"<% if (typeof course !== 'undefined' && course && course.id === navCourse.id) { %> aria-current="page"<% } %>><%= navCourse.name %></a>
                 </div>
                 <div class="nav-course-content" id="nav-course-content-<%= navCourse.id %>" hidden>
-                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/tasks">Tasks</a></div>
-                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/units">Units</a></div>
-                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/vocab">Vocabulary</a></div>
-                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/quizzes">Quizzes</a></div>
-                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/questions">Questions</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/edit#tasks">Tasks</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/edit#units">Units</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/edit#vocab">Vocabulary</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/edit#quizzes">Quizzes</a></div>
+                    <div class="nav-item"><a href="/courses/<%= navCourse.id %>/edit#questions">Questions</a></div>
                 </div>
             </div>
         <% }); %>

@@ -140,6 +140,7 @@ body>.page {
 
 a {
     color: var(--color-link);
+    text-decoration: none;
 }
 
 /* Every page title becomes the dashboard banner */
@@ -862,4 +863,418 @@ body.reduce-motion *::after {
 
 .quiz-question-body {
     overflow-wrap: anywhere;
+}
+
+/* ---------- Course editor: tile grid + modals ---------- */
+.ce-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 1rem;
+}
+
+.ce-tile {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-width: 0;
+    padding: 1.1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-card);
+    color: var(--color-text);
+    box-shadow: var(--shadow-card);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ce-tile-qarma strong {
+    margin: 0;
+    background: linear-gradient(110deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+
+.ce-tile:hover,
+.ce-tile:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--color-bright);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.ce-tile .dashboard-stat-icon {
+    background: var(--color-tint);
+    color: var(--color-link);
+}
+
+.ce-tile-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ce-tile-copy strong {
+    color: var(--color-link);
+    font-size: 1.5rem;
+    line-height: 1.1;
+}
+
+.ce-tile-copy span {
+    font-weight: 700;
+}
+
+.ce-tile-copy small {
+    color: var(--color-text-muted);
+}
+
+.ce-tile-qarma .dashboard-stat-icon {
+    background: linear-gradient(135deg, var(--qarma-gradient-a), var(--qarma-gradient-b));
+    color: #fff;
+}
+
+.ce-error {
+    margin: 1rem 0 0;
+    padding: 0.6rem 0.9rem;
+    border-radius: 10px;
+    background: #fde8e8;
+    color: #8a1f1f;
+    font-weight: 600;
+}
+
+.ce-error.ce-ok {
+    background: var(--color-tint);
+    color: var(--color-link);
+}
+
+body.ce-modal-open {
+    overflow: hidden;
+}
+
+.ce-dialog {
+    width: min(760px, calc(100vw - 2rem));
+    max-height: min(86vh, 900px);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+}
+
+.ce-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.ce-dialog.ce-wide {
+    width: min(1000px, calc(100vw - 2rem));
+}
+
+.ce-dialog::backdrop {
+    background: rgba(8, 20, 14, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.ce-dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    color: #fff;
+    background: linear-gradient(120deg, var(--grad-a), var(--grad-b));
+}
+
+.ce-dialog-head h2 {
+    flex: 1;
+    margin: 0;
+    color: inherit;
+    font-size: 1.25rem;
+}
+
+.ce-dialog-head .dashboard-stat-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+}
+
+.ce-dialog-status {
+    font-size: 0.85rem;
+    color: #d6f5e1;
+}
+
+.ce-dialog-status.is-error {
+    padding: 0.1rem 0.5rem;
+    border-radius: 6px;
+    background: #fde8e8;
+    color: #8a1f1f;
+}
+
+.ce-close {
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.ce-close:hover {
+    background: rgba(255, 255, 255, 0.32);
+}
+
+.ce-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.1rem 1.25rem;
+    overflow-y: auto;
+}
+
+.ce-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.ce-toolbar p {
+    flex: 1;
+    min-width: 12rem;
+    margin: 0;
+}
+
+.ce-toolbar input[type="search"] {
+    flex: 1;
+    min-width: 10rem;
+}
+
+.ce-toolbar select {
+    max-width: 100%;
+}
+
+.ce-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.ce-item {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+    overflow: hidden;
+}
+
+.ce-pad {
+    padding: 0.9rem 1rem;
+}
+
+.ce-pad h4 {
+    margin: 0 0 0.3rem;
+    color: var(--color-link);
+}
+
+.ce-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.6rem 0.8rem;
+}
+
+.ce-row-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 8rem;
+    overflow-wrap: anywhere;
+}
+
+.ce-row-copy small {
+    color: var(--color-text-muted);
+}
+
+.ce-move-group {
+    display: inline-flex;
+    gap: 0.2rem;
+}
+
+.ce-move {
+    padding: 0.15rem 0.45rem;
+}
+
+.ce-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+    border-top: 1px solid var(--color-border-muted);
+    background: var(--color-soft);
+}
+
+.ce-dialog-body > .ce-form {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+}
+
+.ce-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.ce-field[hidden] {
+    display: none;
+}
+
+.ce-field input,
+.ce-field textarea,
+.ce-field select {
+    width: 100%;
+    box-sizing: border-box;
+    font-weight: 400;
+}
+
+.ce-label {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.ce-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.ce-push {
+    margin-left: auto;
+}
+
+.ce-two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.9rem;
+}
+
+.ce-three {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.7rem;
+}
+
+.ce-checklist,
+.ce-radios {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    max-height: 14rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-input);
+    overflow-y: auto;
+}
+
+.ce-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.ce-subsection {
+    padding: 0.8rem 1rem;
+    border-top: 1px solid var(--color-border-muted);
+}
+
+.ce-subsection h4,
+.ce-inline-form h4 {
+    margin: 0 0 0.5rem;
+    color: var(--color-link);
+}
+
+.ce-quiz-items {
+    margin: 0;
+    padding-left: 1.4rem;
+}
+
+.ce-quiz-items li {
+    padding: 0.25rem 0;
+    overflow-wrap: anywhere;
+}
+
+.ce-quiz-items li .btn {
+    margin-left: 0.5rem;
+}
+
+.ce-transfer {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.8rem;
+}
+
+.ce-danger-zone {
+    border-color: #e4b4b4;
+}
+
+@media (max-width: 640px) {
+    .ce-dialog,
+    .ce-dialog.ce-wide {
+        width: 100vw;
+        max-height: 100vh;
+        height: 100vh;
+        border-radius: 0;
+    }
+}
+
+.ce-exports {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.6rem;
+}
+
+.ce-export {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.ce-export-logos {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0.3rem;
+}
+
+.ce-export-logos img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+/* Rows must never shrink inside the scrolling modal body; the body scrolls instead */
+.ce-dialog-body > *,
+.ce-list > *,
+.ce-item {
+    flex-shrink: 0;
+}
+
+.ce-dialog-body {
+    min-height: 0;
 }

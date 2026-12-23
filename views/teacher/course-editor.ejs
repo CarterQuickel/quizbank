@@ -1,0 +1,55 @@
+<%- include('../partials/teacher-header', { title: 'Edit ' + course.name, user, course }) %>
+
+<section class="dashboard-hero">
+    <div>
+        <p class="dashboard-eyebrow">COURSE EDITOR</p>
+        <h1 id="ce-course-name"><%= course.name %></h1>
+        <p>Everything in this course, in one place. Pick a section to edit it.</p>
+    </div>
+    <div class="dashboard-hero-actions">
+        <a href="/courses#course-<%= course.id %>" class="btn btn-secondary">All courses</a>
+    </div>
+</section>
+
+<div id="course-editor"
+     data-course-id="<%= course.id %>"
+     data-time-options="<%= timeOptions.join(',') %>">
+    <section class="ce-grid" aria-label="Course sections">
+        <button type="button" class="ce-tile" data-open="tasks">
+            <span class="dashboard-stat-icon" aria-hidden="true">✓</span>
+            <span class="ce-tile-copy"><strong data-count="tasks">–</strong><span>Learning tasks</span><small>Targets students master</small></span>
+        </button>
+        <button type="button" class="ce-tile" data-open="units">
+            <span class="dashboard-stat-icon" aria-hidden="true">▤</span>
+            <span class="ce-tile-copy"><strong data-count="units">–</strong><span>Units</span><small>Group tasks and vocabulary</small></span>
+        </button>
+        <button type="button" class="ce-tile" data-open="vocab">
+            <span class="dashboard-stat-icon" aria-hidden="true">Aa</span>
+            <span class="ce-tile-copy"><strong data-count="vocab">–</strong><span>Vocabulary</span><small>Terms and definitions</small></span>
+        </button>
+        <button type="button" class="ce-tile" data-open="questions">
+            <span class="dashboard-stat-icon" aria-hidden="true">?</span>
+            <span class="ce-tile-copy"><strong data-count="questions">–</strong><span>Questions</span><small>Write, edit and review</small></span>
+        </button>
+        <button type="button" class="ce-tile" data-open="quizzes">
+            <span class="dashboard-stat-icon" aria-hidden="true">✎</span>
+            <span class="ce-tile-copy"><strong data-count="quizzes">–</strong><span>Quizzes</span><small>Build, assign and export</small></span>
+        </button>
+        <a class="ce-tile ce-tile-qarma" href="/courses/<%= course.id %>/questions">
+            <span class="dashboard-stat-icon" aria-hidden="true">✦</span>
+            <span class="ce-tile-copy"><strong>Qarma</strong><span>Generate questions</span><small>AI question generator</small></span>
+        </a>
+        <button type="button" class="ce-tile" data-open="transfer">
+            <img src="/images/excel.png" alt="Excel" aria-hidden="true" width="40" height="40">
+            <span class="ce-tile-copy"><strong>Excel</strong><span>Import &amp; export</span><small>Spreadsheet or CSV</small></span>
+        </button>
+        <button type="button" class="ce-tile" data-open="settings">
+            <span class="dashboard-stat-icon" aria-hidden="true">⚙</span>
+            <span class="ce-tile-copy"><strong>Settings</strong><span>Course settings</span><small>Rename or delete</small></span>
+        </button>
+    </section>
+    <p class="ce-error" id="ce-toast" role="status" aria-live="polite" hidden></p>
+</div>
+
+<script src="/js/course-editor.js"></script>
+<%- include('../partials/footer') %>

@@ -43,6 +43,7 @@ lib/
   progress-quiz.js        # Mastery-weighted question selection (pickProgressQuestions, pickProgressQuestionsForUnit) & overall test selection
   user-settings.js        # Per-user theme, profile picture (DB blob), study and AI preferences (user_settings table)
   study-insights.js       # Read-only task/course mastery summaries for quiz, results and mastery pages
+  class-state.js          # loadClassState(): teacher's courses/quizzes, assignments and per-student mastery for the class editor
   question-assist.js      # OpenAI single-question editing tools, missed-answer explanations, coach follow-ups
   quiz-attempts.js        # Quiz/test attempt lifecycle, grading, and task_mastery updates (includes progress, overall, and external attempts)
   quiz-resolve.js         # Resolve quiz items into renderable/exportable questions
@@ -56,6 +57,8 @@ routes/
   progress.js             # Student progress test (/progress/:attemptId/*) and overall test (/overall/:attemptId/*) flows + AI Coach
   settings.js             # Mounted behind isAuthenticated: /settings and own-avatar /settings/avatar
   study-ai.js             # POST /study/explain and /study/ask (login, ownership and rate limit enforced)
+  class-editor.js         # JSON endpoints for the class editor (/classes/:classId/editor/*), mounted from teacher.js; teacher-of-class checked per request
+  course-editor.js        # JSON endpoints for the single-page course editor (/courses/:courseId/editor/*), mounted from teacher.js; owner-checked per request
   teacher.js              # Mounted behind isAuthenticated: courses, tasks, units, vocab, questions, generator, prompts, quizzes, import/export, classes, mastery, Formbar polls
 db/
   init.sql                # Canonical SQLite schema (source of truth for fresh installs)
@@ -64,6 +67,7 @@ db/
   migrate-*.js            # Standalone idempotent schema migration scripts
 views/
   index.ejs, login.ejs    # Home and login views
+  teacher/course-editor.ejs # One-page course editor shell (GET /courses/:courseId/edit; `#tasks`, `#units`, `#vocab`, `#questions`, `#quizzes` hashes open a modal)
   partials/               # Shared head, nav, footer, teacher-header
   teacher/                # Course/task/unit/vocab/quiz/question/generator/import management UIs
   classes/                # Class list & teacher class management UIs
@@ -74,6 +78,8 @@ public/
   css/theme.css           # Dashboard look site-wide, dark/accent/compact preferences, shared layout and AI panel classes (loaded after site.css)
   js/question-bank.js     # Question bank filters, good/bad marking and AI assist panel
   js/study-ai.js          # Explain and ask-the-coach controls
+  js/class-editor.js      # Class editor page (GET /classes/:classId): tile grid + modal panels (courses, quizzes, students)
+  js/course-editor.js     # Course editor page: tile grid + modal panels (tasks, units, vocab, questions, quizzes, import/export, settings)
   js/dragorder.js         # Drag-and-drop reordering client script
   js/markdown.js          # Client-side markdown rendering
   upload_template.xlsx    # Blank Excel course import template

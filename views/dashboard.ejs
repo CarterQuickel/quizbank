@@ -179,7 +179,7 @@
                                                         <p class="dashboard-detail-empty">No vocabulary assigned.</p>
                                                     <% } %>
                                                     <% if (isTeacher) { %>
-                                                        <a class="dashboard-text-link" href="/courses/<%= course.id %>/units">Manage unit vocabulary →</a>
+                                                        <a class="dashboard-text-link" href="/courses/<%= course.id %>/edit#units">Manage unit vocabulary →</a>
                                                     <% } %>
                                                 </section>
 
@@ -204,7 +204,7 @@
                                                         <p class="dashboard-detail-empty">No quizzes use this unit yet.</p>
                                                     <% } %>
                                                     <% if (isTeacher) { %>
-                                                        <a class="dashboard-text-link" href="/courses/<%= course.id %>/quizzes">Manage quizzes →</a>
+                                                        <a class="dashboard-text-link" href="/courses/<%= course.id %>/edit#quizzes">Manage quizzes →</a>
                                                     <% } %>
                                                 </section>
                                             </div>
