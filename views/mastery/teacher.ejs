@@ -1,11 +1,26 @@
 <%- include('../partials/teacher-header', { title: 'Class Mastery - ' + classItem.name, user, course: null, breadcrumb: '<a href=\"/classes\">Classes</a> &rarr; ' + classItem.name + ' &rarr; Mastery' }) %>
-<h1>Mastery for <%= classItem.name %></h1>
+<header class="page-hero">
+    <div>
+        <h1>Mastery for <%= classItem.name %></h1>
+    </div>
+    <div class="page-hero-actions">
+        <a href="/classes" class="btn">All classes</a>
+    </div>
+</header>
 
 <% var pct = function(value) { return value == null ? 'No data yet' : Math.round(value * 100) + '%'; }; %>
 
 <% if (!courses || courses.length === 0) { %>
 <p>No courses are assigned to this class yet.</p>
 <% } else { %>
+    <% var ringPct = function(value) { return value == null ? 0 : Math.round(value * 100); }; %>
+    <section class="radial-hero" aria-label="Overall class mastery">
+        <div class="radial radial-lg" style="--pct: <%= ringPct(overallMastery) %>" role="img" aria-label="Overall class mastery: <%= pct(overallMastery) %>">
+            <div><strong><%= overallMastery == null ? '–' : ringPct(overallMastery) + '%' %></strong><small>overall mastery</small></div>
+        </div>
+        <p class="text-muted">Student average across every assigned course.<br>Your own: <strong><%= pct(ownOverallMastery) %></strong></p>
+    </section>
+
     <table>
         <thead>
             <tr>
@@ -35,6 +50,21 @@
             <h2><%= c.name %></h2>
             <% if (c.units.length === 0) { %>
                 <p>No mastery data yet for this course.</p>
+            <% } %>
+            <% if (c.units.length) { %>
+            <div class="radial-grid">
+                <% c.units.forEach(function(u) {
+                    var vals = u.tasks.filter(function(t) { return t.avgMastery != null; }).map(function(t) { return t.avgMastery; });
+                    var unitAvg = vals.length ? vals.reduce(function(a, b) { return a + b; }, 0) / vals.length : null;
+                %>
+                <div class="radial-item">
+                    <div class="radial" style="--pct: <%= ringPct(unitAvg) %>" role="img" aria-label="<%= u.name %>: <%= pct(unitAvg) %>">
+                        <div><strong><%= unitAvg == null ? '–' : ringPct(unitAvg) + '%' %></strong></div>
+                    </div>
+                    <span><%= u.name %></span>
+                </div>
+                <% }); %>
+            </div>
             <% } %>
             <% c.units.forEach(function(u) { %>
                 <section class="mastery-unit">
@@ -68,7 +98,5 @@
         </section>
     <% }); %>
 <% } %>
-
-<p><a href="/classes" class="btn btn-secondary">Back to classes</a></p>
 
 <%- include('../partials/footer') %>

@@ -1,6 +1,6 @@
 <% const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz'; %>
 <%- include('../partials/teacher-header', { title: 'Qarma - ' + safeQuizName, user, course: null }) %>
-<header class="page-hero">
+<header class="page-hero qarma">
     <div>
         <p class="eyebrow">✦ Qarma</p>
         <h1><%= safeQuizName %></h1>
@@ -11,11 +11,11 @@
     </div>
     <div class="page-hero-actions">
         <% if (attempt && attempt.is_progress_quiz) { %>
-            <a href="/progress/<%= attempt.id %>/results" class="btn">Back to results</a>
+            <a href="/progress/<%= attempt.id %>/results" class="btn qarma">Back to results</a>
         <% } else if (classItem && classItem.id && quiz && quiz.id && attempt && attempt.id) { %>
-            <a href="/classes/<%= classItem.id %>/quizzes/<%= quiz.id %>/results/<%= attempt.id %>" class="btn">Back to results</a>
+            <a href="/classes/<%= classItem.id %>/quizzes/<%= quiz.id %>/results/<%= attempt.id %>" class="btn qarma">Back to results</a>
         <% } %>
-        <% if (course && course.id) { %><a href="/courses/<%= course.id %>/mastery" class="btn">View my mastery</a><% } %>
+        <% if (course && course.id) { %><a href="/courses/<%= course.id %>/mastery" class="btn qarma">View my mastery</a><% } %>
     </div>
 </header>
 

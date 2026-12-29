@@ -47,7 +47,7 @@
             <p class="ai-label">✦ Qarma</p>
             <h2><%= missed.length ? 'Work on what you missed' : 'Every answer correct' %></h2>
             <p class="ai-muted">Get a study plan for this attempt, or ask a question about it.</p>
-            <% if (coachHref) { %><p><a href="<%= coachHref %>" class="btn ai-coach-btn">Build my study plan</a></p><% } %>
+            <% if (coachHref) { %><p><a href="<%= coachHref %>" class="btn ai-coach-btn">✦ Build my study plan</a></p><% } %>
             <%- include('../partials/coach-ask', { askAttemptId: attempt.id }) %>
         </section>
 

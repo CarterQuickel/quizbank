@@ -99,7 +99,7 @@
     }
 
     var INTENSITY = ['relaxed', 'standard', 'intense'];
-    var INTENSITY_LABEL = { relaxed: 'Relaxed (5)', standard: 'Standard (10)', intense: 'Intense (20)' };
+    var INTENSITY_LABEL = { relaxed: 'Relaxed', standard: 'Standard', intense: 'Intense' };
 
     var panels = {};
 
@@ -125,12 +125,15 @@
             if (!assigned.length) body.appendChild(empty('Nothing assigned', 'Assigned courses appear here.'));
             state.courses.filter(function (c) { return assigned.indexOf(c.id) >= 0; }).forEach(function (c) {
                 var cur = state.masteryIntensityByCourse[c.id] || 'standard';
-                var label = h('span', { class: 'text-muted', text: INTENSITY_LABEL[cur] || INTENSITY_LABEL.standard });
-                var slider = h('input', { type: 'range', min: '0', max: '2', step: '1', value: String(Math.max(0, INTENSITY.indexOf(cur))) });
-                slider.addEventListener('input', function () { label.textContent = INTENSITY_LABEL[INTENSITY[slider.value]]; });
-                slider.addEventListener('change', function () {
-                    act(request('POST', base + '/courses', { action: 'set-intensity', course_id: c.id, mastery_intensity: INTENSITY[slider.value] }), 'Intensity saved');
-                });
+                var group = h('div', { class: 'ce-actions', role: 'group', 'aria-label': 'Mastery intensity' }, INTENSITY.map(function (level) {
+                    var on = level === cur;
+                    var b = btn(INTENSITY_LABEL[level], function () {
+                        if (on) return;
+                        act(request('POST', base + '/courses', { action: 'set-intensity', course_id: c.id, mastery_intensity: level }), 'Intensity saved');
+                    }, on ? '' : 'btn-secondary');
+                    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    return b;
+                }));
                 var focused = state.classItem.focused_course_id === c.id;
                 body.appendChild(h('div', { class: 'ce-item ce-pad' }, [
                     h('div', { class: 'ce-row' }, [
@@ -144,7 +147,7 @@
                             }
                         }, 'btn-secondary')
                     ]),
-                    h('label', { class: 'ce-field' }, [h('span', { text: 'Mastery intensity' }), slider, label])
+                    h('div', { class: 'ce-field' }, [h('span', { text: 'Mastery intensity' }), group])
                 ]));
             });
         }

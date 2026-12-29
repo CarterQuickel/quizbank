@@ -8,16 +8,17 @@
         <p class="eyebrow">Mastery · <%= safeCourseName %></p>
         <h1><%= masteryName %>'s mastery</h1>
     </div>
-    <% if (isOwnMastery && typeof course !== 'undefined' && course && course.id) { %>
     <div class="page-hero-actions">
+        <a href="/classes" class="btn btn-secondary">All classes</a>
+        <% if (isOwnMastery && typeof course !== 'undefined' && course && course.id) { %>
         <form method="post" action="/courses/<%= course.id %>/progress-test">
             <button type="submit" class="btn">Start progress test</button>
         </form>
         <form method="post" action="/courses/<%= course.id %>/overall-test">
             <button type="submit" class="btn">Overall knowledge test</button>
         </form>
+        <% } %>
     </div>
-    <% } %>
 </header>
 
 <div class="layout" style="margin-bottom: 1.25rem">
@@ -34,7 +35,8 @@
     <section class="ai-panel main-col">
         <p class="ai-label">✦ Qarma</p>
         <h2>What should I study next?</h2>
-        <p><a href="/courses/<%= course.id %>/mastery/coach" class="btn ai-coach-btn">Build my study plan</a></p>
+        <p><a href="/courses/<%= course.id %>/mastery/coach" class="btn" id="generate-btn">✦ Build my study plan</a></p>
+        <span class="text-muted">OR</span>
         <%- include('../partials/coach-ask', { askCourseId: course.id }) %>
     </section>
     <% } %>
@@ -77,8 +79,6 @@
         </section>
     <% }); %>
 <% } %>
-
-<p><a href="/classes" class="btn btn-secondary">Back to classes</a></p>
 
 <script src="/js/study-ai.js"></script>
 <%- include('../partials/footer') %>

@@ -116,7 +116,7 @@ app.use(async (req, res, next) => {
 
     try {
         res.locals.navClasses = await all(
-            `SELECT c.id, c.name, c.sort_order, cm.role
+            `SELECT c.id, c.name, c.sort_order, c.focused_course_id, cm.role
              FROM classes c
              JOIN class_members cm ON cm.class_id = c.id
              WHERE cm.user_id = ?

@@ -27,13 +27,16 @@
                     <button class="nav-class-toggle" type="button" aria-label="Expand <%= navClass.name %> navigation" aria-expanded="false" aria-controls="nav-class-content-<%= navClass.id %>">
                         <span aria-hidden="true">▼</span>
                     </button>
-                    <a class="course-link" href="/classes#class-<%= navClass.id %>"<% if (typeof classItem !== 'undefined' && classItem && classItem.id === navClass.id) { %> aria-current="page"<% } %>><%= navClass.name %></a>
+                    <a class="course-link" href="<%= navClass.role === 'teacher' ? '/classes/' + navClass.id : (navClass.courses.length ? '/courses/' + (navClass.courses.some(function (c) { return c.id === navClass.focused_course_id; }) ? navClass.focused_course_id : navClass.courses[0].id) + '/mastery' : '/classes#class-' + navClass.id) %>"<% if (typeof classItem !== 'undefined' && classItem && classItem.id === navClass.id) { %> aria-current="page"<% } %>><%= navClass.name %></a>
                 </div>
                 <div class="nav-class-content" id="nav-class-content-<%= navClass.id %>" hidden>
                     <% if (navClass.role === 'teacher') { %>
                         <div class="nav-item"><a href="/classes/<%= navClass.id %>">Manage class</a></div>
                         <div class="nav-item"><a href="/classes/<%= navClass.id %>/mastery">Class mastery</a></div>
                     <% } %>
+                    <% navClass.courses.forEach(function(navClassCourse) { %>
+                        <div class="nav-item"><a href="/courses/<%= navClassCourse.id %>/mastery">My mastery<% if (navClass.courses.length > 1) { %> | <%= navClassCourse.name %><% } %></a></div>
+                    <% }); %>
                     <% if (navClass.quizzes.length) { %>
                         <span class="nav-class-label">Assigned quizzes</span>
                         <% navClass.quizzes.forEach(function(navQuiz) { %>
@@ -57,7 +60,7 @@
                     <button class="nav-course-toggle" type="button" aria-label="Expand <%= navCourse.name %> navigation" aria-expanded="false" aria-controls="nav-course-content-<%= navCourse.id %>">
                         <span aria-hidden="true">▼</span>
                     </button>
-                    <a class="course-link" href="/courses#course-<%= navCourse.id %>"<% if (typeof course !== 'undefined' && course && course.id === navCourse.id) { %> aria-current="page"<% } %>><%= navCourse.name %></a>
+                    <a class="course-link" href="/courses/<%= navCourse.id %>/edit"<% if (typeof course !== 'undefined' && course && course.id === navCourse.id) { %> aria-current="page"<% } %>><%= navCourse.name %></a>
                 </div>
                 <div class="nav-course-content" id="nav-course-content-<%= navCourse.id %>" hidden>
                     <div class="nav-item"><a href="/courses/<%= navCourse.id %>/edit#tasks">Tasks</a></div>

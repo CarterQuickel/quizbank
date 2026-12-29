@@ -205,6 +205,11 @@ main.page>h1 .archived-badge {
     align-items: center;
 }
 
+.page-hero-actions .btn-secondary {
+    background: rgba(255, 255, 255, 0.16);
+    color: white;
+}
+
 .dashboard-hero {
     background: linear-gradient(120deg, var(--grad-a), var(--grad-b));
 }
@@ -536,6 +541,74 @@ form label.tile {
 .ring strong {
     font-size: 2rem;
     line-height: 1.1;
+}
+
+/* Radial progress (class mastery) */
+.radial {
+    --size: 6rem;
+    --hole: 0.72;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: conic-gradient(var(--color-bright) calc(var(--pct) * 1%), var(--color-tint) 0);
+}
+
+.radial>div {
+    display: grid;
+    place-content: center;
+    width: calc(var(--size) * var(--hole));
+    height: calc(var(--size) * var(--hole));
+    border-radius: 50%;
+    background: var(--color-card);
+    text-align: center;
+    line-height: 1.1;
+}
+
+.radial strong {
+    font-size: calc(var(--size) * 0.22);
+}
+
+.radial small {
+    font-size: calc(var(--size) * 0.11);
+    color: var(--color-muted, inherit);
+    opacity: 0.8;
+}
+
+.radial.radial-lg {
+    --size: 12rem;
+    --hole: 0.78;
+}
+
+.radial-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    margin: 0 0 1.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-card);
+}
+
+.radial-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin: 0.5rem 0 1.25rem;
+}
+
+.radial-item {
+    display: grid;
+    justify-items: center;
+    gap: 0.4rem;
+    width: 7.5rem;
+    text-align: center;
+    font-size: 0.9rem;
 }
 
 /* AI panels */
