@@ -1,19 +1,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+<% if (typeof user !== 'undefined' && user) { %>
+<% const isNavLocked = typeof navLocked !== 'undefined' && navLocked; %>
 <button class="nav-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false">
     <span aria-hidden="true">☰</span>
 </button>
 <% if (typeof user !== 'undefined' && user) { %>
     <% const navPrefs = typeof settings !== 'undefined' && settings ? settings : {}; %>
-    <a class="nav-avatar" href="/settings" aria-label="Profile and settings" title="<%= navPrefs.display_name || user %>">
+    <a class="nav-avatar<%= isNavLocked ? ' is-locked' : '' %>" href="/settings"<% if (isNavLocked) { %> tabindex="-1" aria-disabled="true"<% } %> aria-label="Profile and settings" title="<%= navPrefs.display_name || user %>">
         <% if (navPrefs.has_avatar) { %>
             <img src="/settings/avatar?v=<%= encodeURIComponent(navPrefs.avatar_version) %>" alt="">
         <% } else { %><%= String(navPrefs.display_name || user).slice(0, 2).toUpperCase() %><% } %>
     </a>
 <% } %>
 <button class="nav-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
-<nav class="site-nav" id="site-navigation" aria-label="Main navigation" aria-hidden="true" inert>
+<nav class="site-nav<%= isNavLocked ? ' is-locked' : '' %>" id="site-navigation" aria-label="Main navigation" aria-hidden="true" inert>
     <% if (typeof user !== 'undefined' && user) { %>
         <a href="/">Dashboard</a>
         <a href="/classes">Classes</a>
@@ -27,7 +29,7 @@
                     <button class="nav-class-toggle" type="button" aria-label="Expand <%= navClass.name %> navigation" aria-expanded="false" aria-controls="nav-class-content-<%= navClass.id %>">
                         <span aria-hidden="true">▼</span>
                     </button>
-                    <a class="course-link" href="<%= navClass.role === 'teacher' ? '/classes/' + navClass.id : (navClass.courses.length ? '/courses/' + (navClass.courses.some(function (c) { return c.id === navClass.focused_course_id; }) ? navClass.focused_course_id : navClass.courses[0].id) + '/mastery' : '/classes#class-' + navClass.id) %>"<% if (typeof classItem !== 'undefined' && classItem && classItem.id === navClass.id) { %> aria-current="page"<% } %>><%= navClass.name %></a>
+                    <a class="course-link" href="<%= navClass.role === 'teacher' ? '/classes/' + navClass.id : '/classes#class-' + navClass.id %>"<% if (typeof classItem !== 'undefined' && classItem && classItem.id === navClass.id) { %> aria-current="page"<% } %>><%= navClass.name %></a>
                 </div>
                 <div class="nav-class-content" id="nav-class-content-<%= navClass.id %>" hidden>
                     <% if (navClass.role === 'teacher') { %>
@@ -76,7 +78,15 @@
     <% if (typeof user !== 'undefined' && user) { %>
         <a href="/logout">Logout</a>
     <% } %>
-    <a href="https://forms.gle/rWL8EsEcLxp9uUTP7" target="_blank">Report Issue</a>
+    <a href="https://forms.gle/rWL8EsEcLxp9uUTP7" target="_blank">⚠︎ Report Issue</a>
+    <% if (isNavLocked) { %>
+        <div class="nav-lock" role="note" title="Navigation is disabled during a quiz">
+            <svg viewBox="0 0 100 100" width="96" height="96" aria-hidden="true">
+                <circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="9"></circle>
+                <path d="M30 30 L70 70 M70 30 L30 70" stroke="#fff" stroke-width="9" stroke-linecap="round"></path>
+            </svg>
+        </div>
+    <% } %>
 </nav>
 
 <script>
@@ -85,25 +95,39 @@
     var nav = document.getElementById('site-navigation');
     var backdrop = document.querySelector('.nav-backdrop');
     if (!toggle || !nav || !backdrop) return;
-    function setOpen(open) {
+    var wide = window.matchMedia('(min-width: 900px)');
+    var KEY = 'quizbank-nav-open';
+    function setOpen(open, byUser) {
         document.body.classList.toggle('nav-open', open);
         nav.classList.toggle('is-open', open);
         nav.setAttribute('aria-hidden', String(!open));
-        nav.inert = !open;
+        nav.inert = !open || nav.classList.contains('is-locked');
         toggle.setAttribute('aria-expanded', String(open));
         toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
         toggle.querySelector('span').textContent = open ? '×' : '☰';
-        backdrop.hidden = !open;
-        if (open) {
-            var firstLink = nav.querySelector('a');
-            if (firstLink) firstLink.focus();
-        } else {
-            toggle.focus();
+        backdrop.hidden = wide.matches || !open;
+        if (wide.matches) {
+            if (byUser) { try { localStorage.setItem(KEY, open ? '1' : '0'); } catch (e) {} }
+        } else if (byUser) {
+            if (open) {
+                var firstLink = nav.querySelector('a');
+                if (firstLink) firstLink.focus();
+            } else {
+                toggle.focus();
+            }
         }
     }
+    function initialOpen() {
+        if (!wide.matches) return false;
+        try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; }
+    }
     toggle.addEventListener('click', function () {
-        setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+        setOpen(toggle.getAttribute('aria-expanded') !== 'true', true);
     });
+    (wide.addEventListener ? wide.addEventListener.bind(wide, 'change') : wide.addListener.bind(wide))(function () {
+        setOpen(initialOpen(), false);
+    });
+    setOpen(initialOpen(), false);
     nav.querySelectorAll('.nav-course-toggle').forEach(function (courseToggle) {
         courseToggle.addEventListener('click', function () {
             var expanded = courseToggle.getAttribute('aria-expanded') === 'true';
@@ -124,9 +148,29 @@
             content.hidden = expanded;
         });
     });
-    backdrop.addEventListener('click', function () { setOpen(false); });
+    // Mark the link for the page you are on (the server only marks class and course links).
+    function markCurrent() {
+        var classesLink = nav.querySelector('a[href="/classes"]');
+        nav.querySelectorAll('a[href]').forEach(function (link) {
+            if (link.target === '_blank' || link.getAttribute('href').charAt(0) !== '/') return;
+            // A class you cannot manage opens the Classes list; only "Classes" is underlined, not the class.
+            if (link.getAttribute('href').indexOf('/classes#class-') === 0) {
+                if (link.getAttribute('aria-current') && classesLink) classesLink.setAttribute('aria-current', 'page');
+                link.removeAttribute('aria-current');
+                return;
+            }
+            var url = new URL(link.href, window.location.href);
+            var here = url.pathname === window.location.pathname && (!url.hash || url.hash === window.location.hash);
+            if (here) link.setAttribute('aria-current', 'page');
+            else if (!link.classList.contains('course-link')) link.removeAttribute('aria-current');
+        });
+    }
+    markCurrent();
+    window.addEventListener('hashchange', markCurrent);
+    backdrop.addEventListener('click', function () { setOpen(false, true); });
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') setOpen(false);
+        if (event.key === 'Escape' && !wide.matches && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, true);
     });
 })();
 </script>
+<% } %>

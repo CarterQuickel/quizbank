@@ -12,10 +12,10 @@
         <a href="/classes" class="btn btn-secondary">All classes</a>
         <% if (isOwnMastery && typeof course !== 'undefined' && course && course.id) { %>
         <form method="post" action="/courses/<%= course.id %>/progress-test">
-            <button type="submit" class="btn">Start progress test</button>
+            <button type="submit" class="btn"><%= (typeof activeTests !== 'undefined' && activeTests.progress) ? 'Resume progress test' : 'Start progress test' %></button>
         </form>
         <form method="post" action="/courses/<%= course.id %>/overall-test">
-            <button type="submit" class="btn">Overall knowledge test</button>
+            <button type="submit" class="btn"><%= (typeof activeTests !== 'undefined' && activeTests.overall) ? 'Resume overall knowledge test' : 'Overall knowledge test' %></button>
         </form>
         <% } %>
     </div>

@@ -245,7 +245,7 @@
                 h('span', { class: 'dashboard-stat-icon', 'aria-hidden': 'true', text: p.icon }),
                 h('h2', { text: p.title }),
                 h('span', { class: 'ce-dialog-status', role: 'status', 'aria-live': 'polite' }),
-                h('button', { type: 'button', class: 'ce-close', 'aria-label': 'Close', text: '×', onclick: function () { dialog.close(); } })
+                h('button', { type: 'button', class: 'ce-close', 'aria-label': 'Close', text: 'x', onclick: function () { dialog.close(); } })
             ]),
             body
         ]);

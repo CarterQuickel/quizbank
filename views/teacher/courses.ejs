@@ -64,17 +64,20 @@
                 <div class="dashboard-class-heading">
                     <h3><%= c.name %></h3>
                 </div>
-                <button
-                    type="button"
-                    class="formbar-poll-btn"
-                    style="display: flex; align-items: center; justify-content: center;"
-                    data-poll-url="/courses/<%= c.id %>/formbar-poll"
-                    aria-label="Create Formbar poll from a random course question"
-                    title="Create Formbar poll (random question)"
-                    onclick="event.stopPropagation();"
-                >
-                    <img src="/images/formbar.png" alt="Formbar poll" width="20" height="20" />
-                </button>
+                <div class="dashboard-class-actions" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <p style="margin: 0;"><a href="/courses/<%= c.id %>/edit" title="Course actions" class="btn">✎</a></p>
+                    <button
+                        type="button"
+                        class="formbar-poll-btn"
+                        style="display: flex; align-items: center; justify-content: center;"
+                        data-poll-url="/courses/<%= c.id %>/formbar-poll"
+                        aria-label="Create Formbar poll from a random course question"
+                        title="Create Formbar poll (random question)"
+                        onclick="event.stopPropagation();"
+                    >
+                        <img src="/images/formbar.png" alt="Formbar poll" width="20" height="20" />
+                    </button>
+                </div>
                 <span class="dashboard-class-chevron" aria-hidden="true"></span>
             </summary>
 
@@ -86,16 +89,6 @@
                     <a class="course-tile" href="/courses/<%= c.id %>/edit#quizzes"><strong><%= c.quizCount %></strong>Quizzes</a>
                     <a class="course-tile qarma" href="/courses/<%= c.id %>/edit#questions"><strong><%= c.goodQuestionCount %></strong>✦ Questions</a>
                 </nav>
-                <p style="margin-top: 1rem;"><a href="/courses/<%= c.id %>/edit" class="btn">Open course editor</a></p>
-
-                <div class="course-import-export" style="margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem;">
-                    <img src="/images/excel.png" alt="Excel" width="40" height="40" />
-                    <div>
-                        <a href="/courses/<%= c.id %>/import" class="btn btn-small btn-excel">▼ Import from Excel/CSV</a>
-                        <a href="/courses/<%= c.id %>/export-template" class="btn btn-small btn-excel">▲ Export to Excel</a>
-                    </div>
-                </div>
-
                 <form method="post" action="/courses/<%= c.id %>" class="course-edit-form">
                     <div class="field-row" style="display: flex; align-items: center;">
                         <label><input type="text" name="name" value="<%= c.name %>" required /></label>

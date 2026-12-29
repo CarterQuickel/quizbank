@@ -1,5 +1,5 @@
 <% const safeQuizName = (typeof quiz !== 'undefined' && quiz && quiz.name) ? quiz.name : 'Quiz'; %>
-<%- include('../partials/teacher-header', { title: 'Take Quiz - ' + safeQuizName, user, course: null }) %>
+<%- include('../partials/teacher-header', { title: 'Take Quiz - ' + safeQuizName, user, course: null, navLocked: true }) %>
 <%
   const isClassQuiz = typeof classItem !== 'undefined' && classItem && classItem.id && attempt && attempt.quiz_id;
   const isOverall = typeof attemptType !== 'undefined' && attemptType === 'overall';
@@ -12,10 +12,28 @@
         <p class="eyebrow"><%= safeQuizName %><% if (typeof classItem !== 'undefined' && classItem && classItem.name) { %> · <%= classItem.name %><% } %></p>
         <h1>Question <%= index %> of <%= total %></h1>
     </div>
-    <% if (settings.show_timer) { %>
-        <p style="font: 700 1.6rem ui-monospace, Consolas, monospace" role="timer" data-timer data-seconds="<%= questionSeconds %>" data-key="qt-<%= attempt.id %>-<%= question.answerRowId %>"></p>
-    <% } %>
+    <div class="page-hero-actions">
+        <% if (settings.show_timer) { %>
+            <p style="margin: 0; font: 700 1.6rem ui-monospace, Consolas, monospace" role="timer" data-timer data-seconds="<%= questionSeconds %>" data-key="qt-<%= attempt.id %>-<%= question.answerRowId %>"></p>
+        <% } %>
+        <button type="button" class="btn btn-danger" id="end-quiz-btn">End quiz</button>
+    </div>
 </header>
+
+<dialog class="ce-dialog" id="end-quiz-dialog" aria-labelledby="end-quiz-title">
+    <header class="ce-dialog-head">
+        <span class="dashboard-stat-icon" aria-hidden="true">!</span>
+        <h2 id="end-quiz-title">End this quiz?</h2>
+    </header>
+    <div class="ce-dialog-body">
+        <p>You will leave the quiz and go back to your classes. Your answers so far are saved and nothing is graded yet.</p>
+        <p class="text-muted">You can resume it later: <%= isClassQuiz ? 'use Take quiz on your class' : (isOverall ? 'use Overall knowledge test on your mastery page' : 'use Start progress test on your mastery page') %> and it picks up where you left off.</p>
+        <div class="ce-actions">
+            <button type="button" class="btn" id="end-quiz-resume">Resume quiz</button>
+            <button type="button" class="btn btn-danger" id="end-quiz-confirm">End quiz</button>
+        </div>
+    </div>
+</dialog>
 
 <% if (typeof questionDots !== 'undefined' && questionDots && questionDots.length) { %>
 <nav class="row" aria-label="Questions" style="margin-bottom: 1rem">
@@ -86,6 +104,15 @@
         paint();
     });
     <% } %>
+    var endDialog = document.getElementById('end-quiz-dialog');
+    document.getElementById('end-quiz-btn').addEventListener('click', function () { endDialog.showModal(); });
+    document.getElementById('end-quiz-resume').addEventListener('click', function () { endDialog.close(); });
+    document.getElementById('end-quiz-confirm').addEventListener('click', function () {
+        var exit = document.createElement('input');
+        exit.type = 'hidden'; exit.name = 'nav'; exit.value = 'exit';
+        form.appendChild(exit);
+        form.submit();
+    });
     var timer = document.querySelector('[data-timer]');
     if (!timer) return;
     var key = timer.getAttribute('data-key');

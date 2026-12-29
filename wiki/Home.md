@@ -161,6 +161,8 @@ On course and unit lists, the ◎ button creates a Formbar poll from a random el
 3. Under **Courses**, click a course to open your **mastery** page.
 4. Under **Assigned quizzes**, click **Take quiz**. After you finish, you can open **See best attempt** if you have already taken it.
 
+While you take a quiz or test, the side panel is darkened and locked (red cross) so you cannot navigate away. Use **End quiz** (and confirm) to leave. Your answers are saved and nothing is graded. To pick up again, use **Take quiz** on the class, or **Resume progress test** / **Resume overall knowledge test** on your mastery page.
+
 On a mastery page you will see each unit and task with a percentage. Overall mastery is the average of those task scores.
 
 From your own mastery page you can:

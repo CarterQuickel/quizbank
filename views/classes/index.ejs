@@ -81,9 +81,7 @@
                         </span>
                     </div>
                 </div>
-                <% if (c.role === 'teacher') { %>
-                    <a href="/classes/<%= c.id %>" class="btn btn-small quiz-list-open-btn" onclick="event.stopPropagation()">Manage</a>
-                <% } %>
+                <p style="margin: 0;"><a href="/courses/<%= c.id %>/edit" title="Course actions" class="btn">✎</a></p>
                 <span class="dashboard-class-chevron" aria-hidden="true"></span>
             </summary>
             <div class="dashboard-class-content">

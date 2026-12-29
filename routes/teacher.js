@@ -1784,7 +1784,19 @@ router.get('/courses/:courseId/mastery', requireLogin, async (req, res) => {
         });
     });
 
+    let activeTests = { progress: false, overall: false };
+    if (!viewingAnotherStudent) {
+        const open = await all(
+            `SELECT DISTINCT json_extract(metadata, '$.type') AS type FROM quiz_attempts
+             WHERE user_id = ? AND quiz_id = 0 AND completed_at IS NULL
+               AND json_extract(metadata, '$.courseId') = ?`,
+            [requesterId, courseId]
+        );
+        activeTests = { progress: open.some(r => r.type === 'progress'), overall: open.some(r => r.type === 'overall') };
+    }
+
     res.render('mastery/student', {
+        activeTests,
         user: req.session.user,
         summary: summarizeMastery(rows.map(r => ({ taskId: r.task_id, mastery: r.mastery, unitId: r.unit_id, unitName: r.unit_name }))),
         course,
@@ -1900,9 +1912,10 @@ router.post('/courses/:courseId/progress-test', requireLogin, async (req, res) =
         return res.redirect('/classes');
     }
 
-    const { createProgressAttempt } = require('../lib/progress-quiz');
+    const { createProgressAttempt, findActiveTestAttempt } = require('../lib/progress-quiz');
     try {
-        const attempt = await createProgressAttempt(userId, classRow.id, courseId);
+        const attempt = await findActiveTestAttempt(userId, classRow.id, courseId, 'progress')
+            || await createProgressAttempt(userId, classRow.id, courseId);
         res.redirect('/progress/' + attempt.id + '/take/1');
     } catch (err) {
         console.error('Error creating progress test:', err.message);
@@ -1930,9 +1943,10 @@ router.post('/courses/:courseId/overall-test', requireLogin, async (req, res) =>
         return res.redirect('/classes');
     }
 
-    const { createOverallAttempt } = require('../lib/progress-quiz');
+    const { createOverallAttempt, findActiveTestAttempt } = require('../lib/progress-quiz');
     try {
-        const attempt = await createOverallAttempt(userId, classRow.id, courseId);
+        const attempt = await findActiveTestAttempt(userId, classRow.id, courseId, 'overall')
+            || await createOverallAttempt(userId, classRow.id, courseId);
         res.redirect('/overall/' + attempt.id + '/take/1');
     } catch (err) {
         console.error('Error creating overall knowledge test:', err.message);
@@ -2918,6 +2932,10 @@ router.post('/classes/:classId/quizzes/:quizId/take/:index', requireLogin, requi
     }
     if (nav === 'submit') {
         return res.redirect('/classes/' + classId + '/quizzes/' + quizId + '/submit?attemptId=' + attempt.id);
+    }
+    if (nav === 'exit') {
+        // Answers are saved; the attempt stays open so "Take quiz" resumes it.
+        return res.redirect('/classes#class-' + classId);
     }
 
     res.redirect('/classes/' + classId + '/quizzes/' + quizId + '/take/' + index + '?attemptId=' + attempt.id);

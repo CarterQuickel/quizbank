@@ -101,6 +101,9 @@ router.post('/progress/:attemptId/take/:index', requireLogin, async (req, res) =
     if (nav === 'submit') {
         return res.redirect('/progress/' + attempt.id + '/submit');
     }
+    if (nav === 'exit') {
+        return res.redirect('/classes#class-' + attempt.class_id);
+    }
 
     res.redirect('/progress/' + attempt.id + '/take/' + index);
 });
@@ -282,6 +285,9 @@ router.post('/overall/:attemptId/take/:index', requireLogin, async (req, res) =>
     }
     if (nav === 'submit') {
         return res.redirect('/overall/' + attempt.id + '/submit');
+    }
+    if (nav === 'exit') {
+        return res.redirect('/classes#class-' + attempt.class_id);
     }
 
     res.redirect('/overall/' + attempt.id + '/take/' + index);
